@@ -124,24 +124,12 @@ cargo build --release
 
 ---
 
-## Visual Diagnostics & Cross-Song Vibe Diff
+## Cross-Song Vibe-DNA Diff
 
-Every track compiles into a dark-mode **Musical Diagnostic Sheet** (multi-track piano roll, chord ribbon, energy/tension/rubato arc, 6-band register balance, and micro-timing pocket zoom) so both humans and multimodal LLMs can spot clashes, register mud, and dynamic shape at a glance:
+Every track compiles into a dark-mode **Musical Diagnostic Sheet** (as shown in the showcase demos above — multi-track piano roll, chord ribbon, energy/tension/rubato arc, 6-band register balance, and micro-timing pocket zoom) so both humans and multimodal LLMs can spot clashes, register mud, and dynamic shape at a glance. You can also diff any two tracks side-by-side to compare groove, register, and tension before infusing one vibe into another:
 
-**Cross-Song Vibe-DNA Diff (`Glass Heartbeat` vs `Static and Stone`):**
+**`Glass Heartbeat` vs `Static and Stone`:**
 ![Vibe Diff Glass Heartbeat vs Static and Stone](docs/assets/vibe_diff_triphop_vs_altrock.png)
-
-**Static and Stone — Dark 90s Alt-Rock:**
-![Static and Stone Musical Diagnostic Sheet](docs/assets/static_and_stone_diag.png)
-
-**Glass Heartbeat — Beat-Driven Downtempo Trip-Hop:**
-![Glass Heartbeat Musical Diagnostic Sheet](docs/assets/glass_heartbeat_diag.png)
-
-**Eclipse Pulse — Dark High-Tech Minimal Techno:**
-![Eclipse Pulse Musical Diagnostic Sheet](docs/assets/eclipse_pulse_diag.png)
-
-**Velvet Singularity — 90s Boom-Bap Jazz-Rap Fusion:**
-![Velvet Singularity Musical Diagnostic Sheet](docs/assets/velvet_singularity_diag.png)
 
 ---
 
