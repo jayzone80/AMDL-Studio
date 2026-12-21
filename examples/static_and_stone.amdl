@@ -1,0 +1,219 @@
+title: "Static and Stone"
+style: "dark 90s alternative rock, brooding post-grunge, atmospheric grunge rock, haunting quiet-loud dynamics, moody clean chorused arpeggio guitar in sparse verses, heavy sludgy overdriven guitars in dramatic minor chorus, deep driving picked bass, heavy laid-back acoustic rock drums with tom builds, raw anguished baritone-to-tenor male vocal with soaring sustained chorus, gritty analog 1994 rock production"
+tempo: 96
+key: E minor
+time: 4/4
+
+vibe:
+  feel: laid_back
+  swing: 0.52
+  rubato: 0.07
+  humanize:
+    timing_ms: 6.5
+    velocity: 0.14
+    drift_bars: 2.0
+  harmonic_color: as_written
+  voicing: open
+  syncopation: 0.34
+  density: 0.58
+  groove_offsets_ms:
+    drums_kick: -1
+    drums_snare: 7
+    drums_closed_hat: 3
+    bass: 1
+    vocal: 5
+    chords: 0
+    counter: 2
+
+chords:
+  # Brooding descending bassline (E -> D -> C -> B) — pure 90s alt-rock melancholy
+  verse: "| Em | Em/D | Cmaj7 | B7sus4 |"
+  pre: "| Cmaj7 | Am9 | Dsus2 | B7sus4 B7 |"
+  # Dark modal minor chorus (never resolves to bright major pop!)
+  chorus: "| Em | Cmaj7 | Am9 | Dsus2 B7sus4 |"
+  bridge: "| Cmaj7 | Dsus2 | Em | B7sus4 |"
+  outro: "| Em | Em/D | Cmaj7 | Em |"
+
+motifs:
+  # Hypnotic clean arpeggiated guitar hook — chord-tone adaptive across all sections
+  clean_riff:
+    notes: "| @1:e @5:e @1+:e @3+:e @1+:e @5:e @3+:e @5:e |"
+
+  # Final resolving outro arpeggio landing cleanly home on a dark sustained Em root
+  outro_riff:
+    notes: "| @1:e @5:e @1+:e @3+:e @1+:e @5:e @3+:e @5:e | @1:e @5:e @1+:e @3+:e @1+:e @5:e @3+:e @5:e | @1:e @5:e @1+:e @3+:e @1+:e @5:e @3+:e @5:e | 1:q 5:q 1+:h~ |"
+
+  # Dark ringing chorus guitar answer line (sits behind vocal holds)
+  chorus_guitar_hook:
+    notes: "| .:h 5:q 1+:q | 7:h~ .:h | .:h 6:q 1+:q | 5:h.~ .:q |"
+
+  # Verse: shadowed, low, intimate — exact 1:1 syllable-to-note alignment (8, 8, 7, 8 notes)
+  vocal_verse:
+    notes: "| .:q 1:e 1:e 2:e 3:e 2:e 1:e | 2:e 2:h.~ .:e | .:q 3:e 3:e 2:e 1:e 2:e 1:e | 6-:e 5-:h.~ .:e | .:q 1:q 2:e 3:e 5:e 3:e | 4:e 4:h.~ .:e | .:q 3:e 3:e 2:e 1:e 2:e 1:e | 6-:e 5-:h.~ .:e |"
+
+  # Pre-chorus: slow menacing climb — exact 1:1 syllable-to-note alignment (5, 5, 5, 3 notes)
+  vocal_pre:
+    notes: "| 3:e 3:e 4:e 4:e 5:h~ | 6:e 6:e 5:e 5:e 4:h~ | 5:e 5:e 7:e 6:e 5:h~ | 5:q 7:q 5:h~! |"
+
+  # DARK ANTHEM CHORUS HOOK: dramatic leaps + soaring holds, exact 1:1 syllable-to-note (8, 7, 8, 5 notes)
+  vocal_chorus:
+    notes: "| 5:q! 5:e 5:e 1+:q 1+:e 7:e | 6:e 6:h.~ .:e | .:q 6:e 6:e 1+:q 7:q | 7:e 5:e 5:h.~ | 1+:q! 1+:e 1+:e 3+:q 2+:e 1+:e | 7:e 7:h.~ .:e | .:q 1+:q 7:e 6:e 5:q | 5:h.~ .:q |"
+
+  # Bridge: raw half-time cry — exact 1:1 syllable-to-note (7, 6 notes)
+  vocal_bridge:
+    notes: "| 6:q 6:e 7:e 1+:q 7:q | 2+:q 2+:h.~ | 1+:q 1+:e 1+:e 7:q 6:q | 5:h~! .:h |"
+
+  # Drums: hypnotic tom-accented brooding verse -> heavy fat dragging 90s chorus!
+  drums_verse:
+    groove: "| k . h . m . h g?0.4 . k?0.75 h . m . f?0.5 . | k . h . s . h g?0.45 k . . h s . o?0.35 . |"
+  drums_pre:
+    groove: "| k . f . s . f . k . f . s . f . | k . f . s . f . t! t! f! f! s! s! . . |"
+  drums_chorus:
+    groove: "| c+k . r . s+r . r g?0.35 . k+r r . s+r . r o?0.45 | k+r . r . s+r . r g?0.3 k+r . k+r . s+r . o . |"
+  drums_fill_heavy:
+    groove: "| k+r . r . s+r . r . t . t f! f! s! s! c! |"
+
+tracks:
+  vocal:
+    role: vocal
+    program: lead_voice
+    octave: 4
+    volume: 102
+    pan: 64
+    feel: laid_back
+    seed: 9576
+  clean_gtr:
+    role: counter
+    program: clean_guitar
+    octave: 4
+    volume: 82
+    pan: 36
+    seed: 5588
+  dist_gtr:
+    role: chords
+    program: distortion_guitar
+    octave: 3
+    voicing: power
+    strum_ms: 8..18
+    volume: 92
+    pan: 92
+    seed: 8773
+  bass:
+    role: bass
+    program: pick_bass
+    octave: 2
+    volume: 98
+    pan: 62
+    seed: 8539
+  drums:
+    role: drums
+    volume: 104
+    seed: 4079
+
+sections:
+  intro:
+    bars: 4
+    chords: verse
+    energy: 0.30 -> 0.45
+    tracks:
+      clean_gtr:
+        motif: clean_riff
+      bass:
+        style: pedal
+        velocity_scale: 0.76
+
+  verse:
+    bars: 8
+    chords: verse
+    energy: 0.40 -> 0.64
+    lyrics:
+      - "Ashes fall on a wooden floor"
+      - "Heavy breath in a hollow room"
+      - "Cold hands reaching for the fire"
+      - "Waking up from a bitter sleep"
+    tracks:
+      vocal:
+        motif: vocal_verse
+      clean_gtr:
+        motif: clean_riff
+      bass:
+        style: root
+      drums:
+        motif: drums_verse
+        alt_last_bar: [drums_fill_heavy]
+
+  pre_chorus:
+    bars: 4
+    chords: pre
+    energy: 0.68 -> 0.88
+    lyrics:
+      - "Feel the floorboards bend"
+      - "Hear the thunder break"
+      - "Every silence cracks"
+      - "Wide awake"
+    tracks:
+      vocal:
+        motif: vocal_pre
+      clean_gtr:
+        motif: clean_riff
+      dist_gtr:
+        comp: "| x . . . . . . . | x . . . . . . . | x . . . x . . . | X . X . X . . . |"
+        velocity_scale: 0.85
+      bass:
+        style: root_fifth
+      drums:
+        motif: drums_pre
+
+  chorus:
+    bars: 8
+    chords: chorus
+    energy: 0.90 -> 1.00
+    lyrics:
+      - "Tear through the static and the stone"
+      - "Let the dark sky split in two"
+      - "Tear through the static and the stone"
+      - "Watch the shadows fall"
+    tracks:
+      vocal:
+        motif: vocal_chorus
+      clean_gtr:
+        motif: chorus_guitar_hook
+      dist_gtr:
+        comp: "| X . . . . . x . | X . . x . . . . | X . . . . . x . | X . . . X . . . |"
+      bass:
+        style: octave_pulse
+      drums:
+        motif: drums_chorus
+        alt_last_bar: [drums_fill_heavy]
+
+  bridge:
+    bars: 4
+    chords: bridge
+    energy: 0.48 -> 0.92
+    lyrics:
+      - "Hold your breath beneath the tide"
+      - "All the fire never rests"
+    tracks:
+      vocal:
+        motif: vocal_bridge
+      clean_gtr:
+        motif: clean_riff
+      dist_gtr:
+        comp: "| x . . . . . . . | x . . . . . . . | x . . . x . . . | X . X . X . . . |"
+      bass:
+        style: pedal
+      drums:
+        motif: drums_pre
+
+  outro:
+    bars: 4
+    chords: outro
+    energy: 0.46 -> 0.18
+    tracks:
+      clean_gtr:
+        motif: outro_riff
+      bass:
+        style: pedal
+        velocity_scale: 0.68
+
+arrangement: [intro, verse, pre_chorus, chorus, bridge, chorus, outro]

@@ -1,0 +1,14 @@
+[package]
+name = "amdl-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core AMDL v0.2 music DSL parser, theory engine, seeded performance engine, MIDI/YuE2-ABC/ComfyUI backends, Vibe-DNA analyzer, and visual diagnostics."
+
+[dependencies]
+blake2 = "0.10"
+flate2 = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"

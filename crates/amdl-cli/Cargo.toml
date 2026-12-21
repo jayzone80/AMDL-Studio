@@ -1,0 +1,15 @@
+[package]
+name = "amdl-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI compiler, take re-roller, Vibe-DNA analyzer/infuser, and video muxer for AMDL."
+
+[[bin]]
+name = "amdl"
+path = "src/main.rs"
+
+[dependencies]
+amdl-core = { path = "../amdl-core" }
+clap = { version = "4", features = ["derive"] }
+serde_yaml = "0.9"

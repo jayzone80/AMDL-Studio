@@ -1,0 +1,9 @@
+target/
+.*.amdl_session.json
+*.amdl_session.json
+out/
+from comfy/
+*.flac
+*.wav
+*.mp4
+!demos/*.mp4

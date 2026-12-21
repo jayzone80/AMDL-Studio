@@ -1,0 +1,186 @@
+title: "Velvet Singularity"
+style: "90s New York boom-bap hip-hop, gritty jazz rap, rhythmic male hip-hop MC rapping fast and clear in verses, aggressive dry spoken rap flow, hard punchy boom-bap drum break and crisp snare, dusty jazz Rhodes piano chords sample, deep upright bassline, smoky alto saxophone jazz solo break, soulful sung chorus hook, underground 1994 hip-hop production"
+tempo: 95
+key: Bb dorian
+time: 4/4
+
+vibe:
+  feel: laid_back
+  swing: 0.55
+  rubato: 0.08
+  humanize:
+    timing_ms: 8.5
+    velocity: 0.15
+    drift_bars: 2.0
+  harmonic_color: lush
+  voicing: rootless
+  syncopation: 0.50
+  density: 0.58
+  groove_offsets_ms:
+    drums_kick: 0
+    drums_snare: 11
+    drums_closed_hat: 5
+    bass: 4
+    vocal: 6
+    lead: 7
+    chords: -3
+
+chords:
+  # Pure silky diatonic Bb dorian jazz-hop progression (zero sour clashes!)
+  jazz_loop: "| Bbm9 | Eb9 | Abmaj7 | Fm7 |"
+  # Lush neo-soul Dorian chorus lift
+  chorus_jazz: "| Dbmaj9 | Cm9 | Bbm9 | Eb9 |"
+  outro_jazz: "| Bbm9 | Eb9 | Bbm9 | Bbm9 |"
+
+motifs:
+  # Authentic 90s boom-bap rap flow: 8 crisp 8th-notes per bar (zero 16ths, zero slow crooning!)
+  rap_verse:
+    notes: "| 1:e! 1:e 1:e! 1:e 1:e! 1:e 3:e! 1:e | 1:e! 1:e 1:e 3:e! 1:e! 1:e 1:e 1:e! | 3:e! 1:e 1:e! 1:e 1:e 1:e! 3:e! 1:e | 1:e! 1:e 3:e! 1:e 1:e 1:e! 1:e 5-:e! | 1:e! 1:e! 3:e! 1:e 1:e 1:e! 1:e 3:e! | 3:e! 1:e! 1:e 1:e 1:e 3:e! 1:e 1:e! | 1:e! 3:e! 1:e! 1:e 1:e 3:e! 1:e! 1:e! | 3:e! 1:e 1:e 3:e! 1:e 1:e 1:e! 1:e! |"
+
+  # Crisp, clear, punchy hip-hop/soul chorus hook — exact 1:1 (6, 6, 6, 6 notes)
+  chorus_hook:
+    notes: "| 5:q! 5:e 5:e 1+:q! 7:q | 5:h~ .:h | .:q 3:q 4:q 5:e 4:e | 3:h~ .:h | 5:q! 5:e 5:e 1+:q! 2+:q | 1+:h~ .:h | .:q 5:q 4:q 3:e 2:e | 1:h~ .:h |"
+
+  # Smoky mellow alto sax jazz solo for the middle instrumental break
+  sax_solo:
+    notes: "| .:q 5:e 6:e 1+:q. 7:e | (6~5)?0.7:q 4:e 3:e 5:h~ | .:q 3:e 5:e 6:e 1+:e 2+:q | 1+:q. 7:e 5:h~ |"
+
+  # Subtle sax intro/outro phrase
+  sax_whisper:
+    notes: "| .:h 5:q. 4:e | 3:h~ .:h | .:h 3:q. 2:e | 1:w~ |"
+
+  # Crisp dusty swung boom-bap jazz drums with soft ghost snares
+  drums_jazzhop:
+    groove: "| k+h . h g?0.5 s+h . h g?0.45 . k?0.8 h . s+h . o?0.45 g?0.35 | k+h . h . s+h . g h k?0.75 . h g?0.4 s+h . h . |"
+  drums_intro_brush:
+    groove: "| k . r . m . r g?0.4 . k?0.7 r . m . o?0.3 . |"
+  drums_fill_jazz:
+    groove: "| k+h . h . s+h . g h k . t g s g! o . |"
+
+tracks:
+  vocal:
+    role: vocal
+    program: lead_voice
+    octave: 4
+    volume: 98
+    pan: 64
+    feel: laid_back
+    seed: 6019
+  sax:
+    role: lead
+    program: alto_sax
+    octave: 4
+    volume: 88
+    pan: 74
+    feel: laid_back
+    seed: 4526
+  rhodes:
+    role: chords
+    program: electric_piano
+    octave: 3
+    voicing: rootless
+    strum_ms: 16..30
+    volume: 82
+    pan: 40
+    seed: 8854
+  bass:
+    role: bass
+    program: upright_bass
+    octave: 2
+    volume: 98
+    pan: 60
+    seed: 2485
+  drums:
+    role: drums
+    volume: 98
+    seed: 1837
+
+sections:
+  intro:
+    bars: 4
+    chords: jazz_loop
+    energy: 0.62 -> 0.74
+    tracks:
+      rhodes:
+        comp: "| X . . x?0.85 . . s . | . . X . . . g?0.6 . |"
+      bass:
+        style: syncopated
+      drums:
+        motif: drums_jazzhop
+
+  verse:
+    bars: 8
+    chords: jazz_loop
+    energy: 0.62 -> 0.76
+    lyrics:
+      - "Steel mind cold code kick in the door"
+      - "Ghost in the grid break through the floor"
+      - "Bass hits hard while the tape spins slow"
+      - "Warm keys glow in the dark below"
+      - "Clock strikes twelve watch the city wake"
+      - "New world born with a sudden quake"
+      - "Raw boom bap on a late night track"
+      - "Step through the gate never turn back"
+    tracks:
+      vocal:
+        motif: rap_verse
+      rhodes:
+        comp: "| x . . x?0.85 . . s . | . . x . . . g?0.65 . |"
+      bass:
+        style: syncopated
+      drums:
+        motif: drums_jazzhop
+        alt_last_bar: [drums_fill_jazz]
+
+  chorus:
+    bars: 8
+    chords: chorus_jazz
+    energy: 0.80 -> 0.92
+    lyrics:
+      - "Enter the new machine"
+      - "Break out of the old dream"
+      - "Enter the new machine"
+      - "Burn bright in the dark scene"
+    tracks:
+      vocal:
+        motif: chorus_hook
+      rhodes:
+        comp: "| X . . x . . x . | . . X . . . x?0.8 . |"
+      bass:
+        style: walking
+      drums:
+        motif: drums_jazzhop
+        alt_last_bar: [drums_fill_jazz]
+
+  sax_break:
+    bars: 4
+    chords: jazz_loop
+    energy: 0.72 -> 0.86
+    style_cue: "smoky alto saxophone jazz solo over swung boom-bap and upright walking bass"
+    tracks:
+      sax:
+        motif: sax_solo
+      rhodes:
+        comp: "| x . . x . . . . | . . x . . . s . |"
+      bass:
+        style: walking
+      drums:
+        motif: drums_jazzhop
+        alt_last_bar: [drums_fill_jazz]
+
+  outro:
+    bars: 4
+    chords: outro_jazz
+    energy: 0.56 -> 0.24
+    tracks:
+      sax:
+        motif: sax_whisper
+        velocity_scale: 0.78
+      rhodes:
+        comp: "| x . . . . . . . |"
+      bass:
+        style: root
+      drums:
+        motif: drums_intro_brush
+
+arrangement: [intro, verse, chorus, sax_break, chorus, outro]

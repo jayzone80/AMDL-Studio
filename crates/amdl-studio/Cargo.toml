@@ -1,0 +1,20 @@
+[package]
+name = "amdl-studio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Live hot-reload Rust DAW for human-AI co-composition directly on AMDL files (zero MCP)."
+
+[[bin]]
+name = "amdl-studio"
+path = "src/main.rs"
+
+[dependencies]
+amdl-core = { path = "../amdl-core" }
+cpal = "0.15"
+eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+midir = "0.10"
+notify = { version = "6", default-features = false, features = ["macos_kqueue"] }
+rustysynth = "1.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

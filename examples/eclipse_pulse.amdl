@@ -1,0 +1,203 @@
+title: "Eclipse Pulse"
+style: "underground dark high-tech minimal techno, deep heavy four-on-the-floor warehouse kick drum, sustained grinding dark sub-bass pressure, thunderous taiko war drums and resonant cinematic percussion hits, crisp offbeat open hi-hat, long hypnotic instrumental warehouse groove intro, cavernous dark breakdown with haunting fragile trembling smoky female vocal with raw emotional vibrato and deep noir reverb, slow sweeping dark analog synth lead melody over massive heavy club drop, dark modern minimal club production"
+tempo: 125
+key: F# phrygian
+time: 4/4
+
+vibe:
+  feel: driving
+  swing: 0.50
+  rubato: 0.01
+  humanize:
+    timing_ms: 1.5
+    velocity: 0.05
+    drift_bars: 4.0
+  harmonic_color: power
+  voicing: power
+  syncopation: 0.32
+  density: 0.38
+  groove_offsets_ms:
+    drums_kick: 0
+    drums_clap: 1
+    drums_open_hat: 0
+    bass: -1
+    lead: 0
+    vocal: 2
+
+chords:
+  # Relentless hypnotic single-root dark pedal with menacing Phrygian bII grind
+  minimal: "| F#m | F#m | F#m | G |"
+  drop: "| F#m | F#m | D | G | F#m | F#m | Em | F#m |"
+
+motifs:
+  # Heavy, sustained, grinding sub-bass (zero bouncy offbeat staccato!)
+  bass_sub_grind:
+    notes: "| 1:h.~ 1:q | 1:h.~ 5-:q | 1:h.~ 1:q | 2:h.~ 1:q |"
+
+  # Dark low pulsing minimal stab for bars 9-16 instrumental build
+  dark_stab:
+    notes: "| 1:h~ .:h | .:h. 2:q^ | 1:h~ .:h | .:h 2:q^ 1:q^ |"
+
+  # Cold, deadpan, dark-minimal chant placed in the middle breakdown & final drop
+  vocal_chant:
+    notes: "| .:q 1:q 1:q .:q | .:q 1:q 2:q .:q | .:q 1:q 1:q .:q | .:q 7-:q 1:q .:q | .:q 3:q 2:q .:q | 1:w~! | .:q 7-:q 1:q 2:q | 1:h.~! .:q |"
+
+  # Slow, sweeping, haunting dark warehouse synth melody — long gliding sustains, ZERO bouncy arps!
+  dark_lead:
+    notes: "| 5:h.~ 6:q | 5:h~ 3:h~ | 2:h.~ 1:q | 2:h~ 7-:h~ | 1+:h.~ 7:q | 6:h~ 5:h~ | 3:h~ 2:h~ | 1:w~! |"
+
+  # Stripped-back pounding minimal warehouse drums
+  drums_intro:
+    groove: "| k . . . k . . . k . . . k . . w?0.25 | k . . . k . . . k . . w?0.3 k . . . | k . o . k . o . k . o . k . o . | k . o . k . o . k . o . k . o w?0.35 |"
+  drums_groove:
+    groove: "| k . o . k+p . o . k . o . k+p . o w?0.35 | k . o . k+p . o . k . o x?0.35 k+p . o . |"
+  drums_riser:
+    groove: "| . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | d . . . d . . . d . . . d . . . | d . d . d . d . d d d d d! d! d! d! | . . . . . . . . . . . . p! . . . |"
+  drums_drop:
+    groove: "| c+k+d . o . k+p . o u?0.5 k+d . o w?0.4 k+p . o d?0.6 | k . o . k+p+d . o . k . o u?0.5 k+p . o d! |"
+
+tracks:
+  vocal:
+    role: vocal
+    program: lead_voice
+    octave: 4
+    volume: 94
+    pan: 64
+    feel: tight
+    seed: 2279
+  lead_synth:
+    role: lead
+    program: lead_saw
+    octave: 5
+    volume: 98
+    pan: 60
+    feel: tight
+    seed: 9575
+  stab_synth:
+    role: counter
+    program: polysynth
+    octave: 3
+    volume: 78
+    pan: 44
+    seed: 6100
+  pad:
+    role: pad
+    program: warm_pad
+    octave: 3
+    voicing: power
+    volume: 70
+    pan: 64
+    seed: 8114
+  bass:
+    role: bass
+    program: synth_bass
+    octave: 1
+    volume: 112
+    pan: 64
+    seed: 6453
+  drums:
+    role: drums
+    volume: 112
+    seed: 1234
+
+sections:
+  # Bars 1-8 (15.4s): Pure minimal kick + grinding sub-bass
+  intro_pulse:
+    bars: 8
+    chords: minimal
+    energy: 0.54 -> 0.72
+    style_cue: "stripped-back dark minimal techno kick and sustained grinding sub-bass"
+    tracks:
+      bass:
+        motif: bass_sub_grind
+      drums:
+        motif: drums_intro
+
+  # Bars 9-16 (15.4s -> total 30.7s instrumental before any vocals!): Clap + dark minimal stabs lock in
+  dark_groove:
+    bars: 8
+    chords: minimal
+    energy: 0.76 -> 0.88
+    style_cue: "heavy hypnotic warehouse groove with sparse dark minimal synth stabs"
+    tracks:
+      stab_synth:
+        motif: dark_stab
+      bass:
+        motif: bass_sub_grind
+      drums:
+        motif: drums_groove
+
+  # Bars 17-24 (15.4s): Cavernous middle breakdown with cold deadpan chant & riser into dead stop!
+  breakdown:
+    bars: 8
+    chords: drop
+    energy: 0.28 -> 0.86
+    vibe:
+      feel: dreamy
+      rubato: 0.03
+    lyrics:
+      - "The sun, the fun"
+      - "The moon, the doom"
+      - "Darkness looms"
+      - "The night consumes"
+    style_cue: "cavernous dark minimal breakdown with haunting trembling smoky female vocal and thunderous taiko drum riser"
+    tracks:
+      vocal:
+        motif: vocal_chant
+      pad:
+        style: sustain
+        velocity_scale: 0.92
+      drums:
+        motif: drums_riser
+
+  # Bars 25-32 (15.4s): Massive instrumental melodic drop (slow sweeping dark lead + heavy kick/sub!)
+  peak_drop_1:
+    bars: 8
+    chords: drop
+    energy: 0.96 -> 1.00
+    style_cue: "massive heavy minimal techno drop with thunderous taiko drums and slow sweeping haunting synth melody"
+    tracks:
+      lead_synth:
+        motif: dark_lead
+      pad:
+        style: sustain
+        velocity_scale: 0.72
+      bass:
+        motif: bass_sub_grind
+      drums:
+        motif: drums_drop
+
+  # Bars 33-40 (15.4s): Final peak with haunting melody AND dark chant locked together!
+  peak_drop_2:
+    bars: 8
+    chords: drop
+    energy: 0.98 -> 1.00
+    lyrics:
+      - "The sun, the fun"
+      - "The moon, the doom"
+      - "Darkness looms"
+      - "The night consumes"
+    style_cue: "peak warehouse climax combining dark synth melody, vocal chant, and heavy sub-bass"
+    tracks:
+      vocal:
+        motif: vocal_chant
+      lead_synth:
+        motif: dark_lead
+      bass:
+        motif: bass_sub_grind
+      drums:
+        motif: drums_drop
+
+  # Bars 41-44 (7.7s): Pure minimal kick & sub-bass fade out
+  outro_pulse:
+    bars: 4
+    chords: minimal
+    energy: 0.62 -> 0.22
+    tracks:
+      bass:
+        motif: bass_sub_grind
+        velocity_scale: 0.85
+      drums:
+        motif: drums_intro
+
+arrangement: [intro_pulse, dark_groove, breakdown, peak_drop_1, peak_drop_2, outro_pulse]

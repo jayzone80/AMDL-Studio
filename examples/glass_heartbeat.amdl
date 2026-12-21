@@ -1,0 +1,162 @@
+title: "Glass Heartbeat"
+style: "gritty 90s downtempo trip-hop, heavy slow dusty vinyl hip-hop breakbeat, massive booming kick and crisp dry cracking snare, deep warm minimal bassline, sparse smoky electric piano loop with dusty tape hiss and dark cinematic strings, beat-driven hypnotic groove with lots of negative space, low sultry bluesy half-spoken female vocal with haunting torch-song grit, minimal understated melody, dark smoky late-night noir atmosphere"
+tempo: 70
+key: Eb minor
+time: 4/4
+
+vibe:
+  feel: laid_back
+  swing: 0.60
+  rubato: 0.04
+  humanize:
+    timing_ms: 10.0
+    velocity: 0.18
+    drift_bars: 2.0
+  harmonic_color: as_written
+  voicing: rootless
+  syncopation: 0.56
+  density: 0.36
+  groove_offsets_ms:
+    drums_kick: 0
+    drums_snare: 13
+    drums_closed_hat: 6
+    bass: 3
+    vocal: 9
+    chords: -2
+    pad: 0
+
+chords:
+  # Hypnotic, brooding 4-bar noir loop — smoky 7th/9th Rhodes & dark Bb7alt pull
+  loop: "| Ebm7 | Ebm7/Db | B9 | Bb7alt |"
+
+motifs:
+  # Ultra-sparse, low, bluesy, half-spoken vocal — HUGE pauses so the dusty breakbeat dominates (5, 5, 5, 5 notes)
+  vocal_verse:
+    notes: "| .:h 1:e 1:e 3:e 1:e | 7-:h~ .:h | .:h 7-:e 1:e 3:e 4:e | 3:h~ .:h | .:h 1:e 1:e 3:e 4:e | 5:h~ .:h | .:h 4:e 3:e 2:e 1:e | 7-:h~ .:h |"
+
+  # Understated, dark, blues-drenched vocal hook — NO pop leap, stays smoky & heavy (6, 6 notes)
+  vocal_chorus:
+    notes: "| .:q 3:e 4:e 5:q 4:e 3:e | 1:h~ .:h | .:q 4:e 3:e 1:q 7-:e 1:e | 1:h.~ .:q |"
+
+  # Minimal dark bass riff (gives V: Ins a slow hypnotic beat-locked pulse instead of busy melody!)
+  bass_noir:
+    notes: "| @1:q. .:e .:q @1:e @5-:e | @1:q. .:e .:h | @1:q. .:e .:q @1:e @5-:e | @1:q. .:e .:q @1:q |"
+
+  # Heavy, slow, cavernous 64 BPM dusty hip-hop breakbeat (16th-note pocket with lazy drags & ghosts!)
+  drums_breakbeat:
+    groove: "| k+h . h . s!+h . h g?0.6 . k h k?0.8 s!+h . o?0.5 g?0.45 | k+h . h g?0.4 s!+h . h . . k h . s!+h . h g?0.5 |"
+  drums_intro:
+    groove: "| k+h . . . s!+h . h g?0.5 . k . . s!+h . h . |"
+  drums_fill_dusty:
+    groove: "| k+h . h . s!+h . g h k . g . s! g! o . |"
+
+tracks:
+  vocal:
+    role: vocal
+    program: lead_voice
+    octave: 4
+    volume: 94
+    pan: 64
+    feel: laid_back
+    seed: 7378
+  rhodes:
+    role: chords
+    program: electric_piano
+    octave: 3
+    voicing: rootless
+    strum_ms: 14..26
+    volume: 74
+    pan: 42
+    seed: 1320
+  strings:
+    role: pad
+    program: slow_strings
+    octave: 3
+    voicing: spread
+    volume: 60
+    pan: 86
+    seed: 5499
+  bass:
+    role: bass
+    program: electric_bass
+    octave: 2
+    volume: 108
+    pan: 64
+    seed: 3889
+  drums:
+    role: drums
+    volume: 112
+    seed: 3677
+
+sections:
+  intro:
+    bars: 4
+    chords: loop
+    energy: 0.48 -> 0.62
+    tracks:
+      rhodes:
+        comp: "| x . . . . . . . |"
+      bass:
+        motif: bass_noir
+      drums:
+        motif: drums_intro
+
+  verse:
+    bars: 8
+    chords: loop
+    energy: 0.64 -> 0.78
+    lyrics:
+      - "Give me a reason"
+      - "To stay in the dark"
+      - "Slow smoke on the floor"
+      - "Waiting for a spark"
+    tracks:
+      vocal:
+        motif: vocal_verse
+      rhodes:
+        comp: "| x . . . . . g?0.5 . |"
+      bass:
+        motif: bass_noir
+      drums:
+        motif: drums_breakbeat
+        alt_last_bar: [drums_fill_dusty]
+
+  chorus:
+    bars: 4
+    chords: loop
+    energy: 0.80 -> 0.92
+    lyrics:
+      - "Just let the night roll slow"
+      - "Down where the shadows go"
+    tracks:
+      vocal:
+        motif: vocal_chorus
+      rhodes:
+        comp: "| X . . . . . x?0.7 . |"
+      strings:
+        style: sustain
+        velocity_scale: 0.88
+      bass:
+        motif: bass_noir
+        velocity_scale: 1.05
+      drums:
+        motif: drums_breakbeat
+        alt_last_bar: [drums_fill_dusty]
+
+  outro:
+    bars: 4
+    chords: loop
+    energy: 0.56 -> 0.24
+    tracks:
+      rhodes:
+        comp: "| x . . . . . . . |"
+      strings:
+        style: sustain
+        velocity_scale: 0.65
+      bass:
+        motif: bass_noir
+        velocity_scale: 0.80
+      drums:
+        motif: drums_intro
+
+arrangement: [intro, verse, chorus, outro]
