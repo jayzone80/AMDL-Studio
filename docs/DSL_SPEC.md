@@ -10,9 +10,11 @@
 2. **Separation of Composition and Vibe-DNA:** Every song has a portable `vibe:` block (groove, swing, rubato, harmonic color, voicing, syncopation, register & pocket offsets) that can be analyzed, diffed, and transplanted between songs.
 3. **Bar-Anchored Rhythm + Strict Linter:** Bars are delimited by `|`. The validator reports exact beat mismatches and register clashes so an agentic loop can self-correct.
 4. **Per-Track Seeded Performance ("Living Takes"):** Every track under `tracks:` owns its own deterministic `seed:` that drives smooth phrase-level rubato (1D value noise, never robotic white-noise jitter), micro-timing pocket offsets, chord strumming, probabilistic ghost notes, ornaments, and alternative fills. Roll any single track's seed independently without touching the rest of the band!
-5. **Dual Backends + Visual Diagnostics:**
-   - **Multi-track MIDI (`.mid`)** for DAWs and full micro-timing/velocity fidelity.
-   - **YuE2-dialect ABC (`.abc`)** for 48 kHz AI audio synthesis with lyrics and lead-sheet structure.
+5. **Multi-Target Backends + Visual Diagnostics:**
+   - **Live Rust DAW (`amdl-studio`)** with built-in stereo synth + room reverb, optional `.sf2` SoundFont support, and live hardware/DAW MIDI Out.
+   - **Multi-track MIDI (`.mid`)** for DAWs with full micro-timing, velocity, tempo maps, section markers, and 14-bit Pitch Bend from opt-in `autotune:`.
+   - **Standard ABC 2.1 (`.abc`)** multi-voice notation (`L:1/8`, treble/bass clefs, polyphonic chords, `w:` lyrics) for sheet-music engravers and standard ABC tools.
+   - **ComfyUI YuE2 Workflow (`.json`)** embedding YuE2's native `L:1/16` ABC dialect, synced live tempo/key style prompts, and lyrics for 48 kHz AI audio synthesis.
    - **Musical Diagnostic Sheets (`.png`)** and **Cross-Song Vibe Diff Cards (`.png`)** so multimodal agents can *see* register clashes, energy arcs, groove profiles, and micro-timing at a glance.
 
 ---
@@ -155,6 +157,7 @@ Each whitespace-separated token inside a `|`-delimited bar follows:
 - `syncopate: <0.0..1.0>` (seed-controlled 8th-note anticipation)
 - `pick: [motif_a, motif_b]` (seed picks per repeat)
 - `alt_last_bar: [fill_a, fill_b]` (replaces final bar of section via seed)
+- `volume: 0.15 -> 1.00` or `volume: 0.10 -> 0.95 -> 0.00` (continuous per-section channel volume envelope — drives live synth, `.sf2` / MIDI `CC 11` Expression, and Piano Roll automation overlay)
 
 ---
 
@@ -186,7 +189,8 @@ sections:
 ```
 
 - **MIDI export** emits exact `FF 51` tempo meta-events and `FF 06` section/style markers at section boundaries while preserving per-section micro-timing and rubato.
-- **YuE2-ABC & ComfyUI JSON export** emits YuE2's native `L:1/16` dialect (`V: Vocal` / `V: Ins` 4-bar blocks, inline `Q:1/4=<bpm>` and `K:<key>` changes, tied notes across mid-bar chord changes, and clean `% section` markers matched 1:1 with the separate lyrics track), plus a ready-to-drop per-song ComfyUI workflow JSON.
+- **Standard ABC 2.1 export** emits inline `[Q:1/4=<bpm>]` and `[K:<key>]` changes cleanly across multi-voice staves with `w:` lyrics.
+- **ComfyUI YuE2 JSON export** embeds YuE2's native `L:1/16` dialect (`V: Vocal` / `V: Ins` 4-bar blocks, inline `Q:1/4=<bpm>` and `K:<key>` changes, tied notes across mid-bar chord changes, and clean `% section` markers matched 1:1 with the separate lyrics track), plus a ready-to-drop per-song ComfyUI workflow JSON.
 
 ---
 

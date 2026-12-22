@@ -263,6 +263,80 @@ arrangement: [verse]
 }
 
 #[test]
+fn volume_envelopes_interpolation_and_midi_cc11() {
+    let dir = temp_dir("vol_env");
+    let yaml = r#"
+title: "Envelope Test"
+key: "D minor"
+tempo: 120
+time: "4/4"
+tracks:
+  pad: { role: pad, program: warm_pad, octave: 4, seed: 101 }
+  gtr: { role: chords, program: distortion_guitar, octave: 3, voicing: power, seed: 103 }
+  bass: { role: bass, program: synth_bass_1, octave: 2, seed: 102 }
+motifs:
+  chug:
+    comp: "| X . x . X . s . |"
+sections:
+  buildup:
+    bars: 4
+    chords: "| Dm | Dm | Bb | A |"
+    tracks:
+      pad:
+        style: sustained
+        volume: 0.10 -> 1.00
+      gtr:
+        motif: chug
+        volume: 0.20 -> 1.00
+      bass:
+        style: pedal
+  drop:
+    bars: 2
+    chords: "| Dm | Gm |"
+    tracks:
+      pad:
+        style: sustained
+      bass:
+        style: octave_pulse
+  outro:
+    bars: 2
+    chords: "| Dm | Dm |"
+    tracks:
+      pad:
+        style: sustained
+        volume: 1.00 -> 0.50 -> 0.00
+arrangement: [buildup, drop, outro]
+"#;
+    let (song, issues) = load_song_str(yaml, None).unwrap();
+    assert!(!issues.iter().any(|i| i.level.eq_ignore_ascii_case("error")));
+    let take = compile_song(&song, None, None, issues);
+
+    assert!(take.volume_envelopes.contains_key("pad"));
+    assert!(take.volume_envelopes.contains_key("gtr"));
+    assert!(!take.volume_envelopes.contains_key("bass"));
+    assert!(
+        take.events.iter().any(|e| e.track == "gtr"),
+        "comp motif referenced via `motif:` must generate chord events"
+    );
+
+    // Start of buildup (~0.10), midpoint of buildup (~0.55), drop resets cleanly to 1.0, end of outro (~0.0)
+    assert!((take.track_volume_at_beat("pad", 0.0) - 0.10).abs() < 0.02);
+    assert!((take.track_volume_at_beat("pad", 8.0) - 0.55).abs() < 0.04);
+    assert!((take.track_volume_at_beat("pad", 17.0) - 1.00).abs() < 0.01);
+    assert!((take.track_volume_at_beat("pad", 28.0) - 0.50).abs() < 0.04);
+    assert!(take.track_volume_at_beat("pad", 31.999) < 0.02);
+    // Track without envelope always returns 1.0
+    assert!((take.track_volume_at_beat("bass", 4.0) - 1.0).abs() < 1e-6);
+
+    // Export MIDI and confirm CC 11 (Expression: 0xB0, 0x0B) is emitted
+    let mid_p = dir.join("env.mid");
+    export_midi(&take, &mid_p, 960).unwrap();
+    let bytes = fs::read(&mid_p).unwrap();
+    let has_cc11 = bytes.windows(2).any(|w| (w[0] & 0xF0) == 0xB0 && w[1] == 11);
+    assert!(has_cc11, "exported MIDI should contain CC 11 Expression automation bytes");
+}
+
+#[test]
 fn mid_song_overrides_and_neutral_percussion() {
     let yaml = r#"
 title: "Fusion Shift"

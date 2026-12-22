@@ -80,6 +80,7 @@ struct Voice {
     lp_state: f32,
     noise_prev: f32,
     pitch_expr: PitchExpression,
+    track_slot: u8,
 }
 
 impl Voice {
@@ -100,6 +101,7 @@ impl Voice {
             lp_state: 0.0,
             noise_prev: 0.0,
             pitch_expr: PitchExpression::default(),
+            track_slot: 0,
         }
     }
 }
@@ -205,6 +207,7 @@ pub struct RealtimeSynth {
     voices: Vec<Voice>,
     reverb: StereoRoomReverb,
     noise_state: u32,
+    track_vols: [f32; 32],
 }
 
 impl RealtimeSynth {
@@ -215,7 +218,18 @@ impl RealtimeSynth {
             voices: vec![Voice::inactive(); max_voices],
             reverb: StereoRoomReverb::new(sr),
             noise_state: 0x1234_5678,
+            track_vols: [1.0; 32],
         }
+    }
+
+    pub fn set_track_volume(&mut self, slot: usize, vol: f32) {
+        if slot < self.track_vols.len() {
+            self.track_vols[slot] = vol.clamp(0.0, 1.5);
+        }
+    }
+
+    pub fn reset_track_volumes(&mut self) {
+        self.track_vols.fill(1.0);
     }
 
     pub fn set_sample_rate(&mut self, sr: f32) {
@@ -286,6 +300,32 @@ impl RealtimeSynth {
         is_drum: bool,
         pitch_expr: PitchExpression,
     ) {
+        self.trigger_full(
+            role,
+            program_name,
+            pitch,
+            velocity,
+            duration_sec,
+            pan,
+            is_drum,
+            pitch_expr,
+            0,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn trigger_full(
+        &mut self,
+        role: &str,
+        program_name: &str,
+        pitch: u8,
+        velocity: u8,
+        duration_sec: f32,
+        pan: u8,
+        is_drum: bool,
+        pitch_expr: PitchExpression,
+        track_slot: u8,
+    ) {
         let timbre = VoiceTimbre::from_role_program(role, program_name, pitch, is_drum);
         let freq = 440.0 * 2.0f32.powf((pitch as f32 - 69.0) / 12.0);
         let release_sec = match timbre {
@@ -338,6 +378,7 @@ impl RealtimeSynth {
         } else {
             pitch_expr
         };
+        v.track_slot = track_slot.min(31);
     }
 
     #[inline]
@@ -490,7 +531,8 @@ impl RealtimeSynth {
                 }
             };
 
-            let s = sample * v.vel;
+            let tr_vol = self.track_vols[(v.track_slot as usize).min(31)];
+            let s = sample * v.vel * tr_vol;
             out_l += s * v.gain_l;
             out_r += s * v.gain_r;
             v.elapsed += dt;
@@ -524,6 +566,10 @@ pub fn render_preview_wav(take: &CompiledTake, output_path: impl AsRef<Path>, sr
     let total_samples = ((take.total_seconds + 0.8) * sr as f64).ceil() as usize;
     let total_samples = total_samples.max(sr as usize);
     let mut synth = RealtimeSynth::new(sr as f32, 64);
+    let mut track_slots: std::collections::HashMap<&str, u8> = std::collections::HashMap::new();
+    for (idx, tname) in take.song.track_order.iter().enumerate() {
+        track_slots.insert(tname.as_str(), ((idx + 1).min(31)) as u8);
+    }
 
     let mut ev_idx = 0usize;
     let mut buf_l = vec![0.0f32; total_samples];
@@ -531,6 +577,13 @@ pub fn render_preview_wav(take: &CompiledTake, output_path: impl AsRef<Path>, sr
 
     for i in 0..total_samples {
         let t_sec = i as f64 / sr as f64;
+        if i % 64 == 0 && !take.volume_envelopes.is_empty() {
+            for tname in take.volume_envelopes.keys() {
+                if let Some(&slot) = track_slots.get(tname.as_str()) {
+                    synth.set_track_volume(slot as usize, take.track_volume_at_sec(tname, t_sec));
+                }
+            }
+        }
         while ev_idx < take.events.len() && take.events[ev_idx].start_sec <= t_sec {
             let ev = &take.events[ev_idx];
             let (pan, prog) = take
@@ -539,7 +592,8 @@ pub fn render_preview_wav(take: &CompiledTake, output_path: impl AsRef<Path>, sr
                 .get(&ev.track)
                 .map(|t| (t.pan, t.program_name.as_str()))
                 .unwrap_or((64, ""));
-            synth.trigger_with_expression(
+            let slot = *track_slots.get(ev.track.as_str()).unwrap_or(&0);
+            synth.trigger_full(
                 &ev.role,
                 prog,
                 ev.pitch,
@@ -548,6 +602,7 @@ pub fn render_preview_wav(take: &CompiledTake, output_path: impl AsRef<Path>, sr
                 pan,
                 ev.is_drum,
                 ev.pitch_expr,
+                slot,
             );
             ev_idx += 1;
         }

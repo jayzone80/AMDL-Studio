@@ -165,6 +165,8 @@ pub struct SectionTrackPart {
     pub pick: Vec<String>,
     pub alt_last_bar: Vec<String>,
     pub velocity_scale: f64,
+    /// Optional continuous per-section volume envelope (e.g. `0.15 -> 1.00` or `0.1 -> 0.9 -> 0.0`).
+    pub volume_env: Option<Vec<f64>>,
 }
 
 #[derive(Debug, Clone)]
@@ -342,6 +344,13 @@ pub struct GlobalChordEvent {
     pub chord: Chord,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct EnvelopePoint {
+    pub beat: f64,
+    pub sec: f64,
+    pub value: f32,
+}
+
 #[derive(Debug, Clone)]
 pub struct CompiledTake {
     pub song: Song,
@@ -355,4 +364,61 @@ pub struct CompiledTake {
     pub total_seconds: f64,
     pub tempo_curve: Vec<(f64, f64)>,
     pub issues: Vec<ValidationIssue>,
+    /// Continuous per-track volume automation curves (only present for tracks using `volume:` envelopes).
+    pub volume_envelopes: BTreeMap<String, Vec<EnvelopePoint>>,
+}
+
+impl CompiledTake {
+    /// Evaluate a track's continuous volume multiplier (`0.0..=1.0`) at time `sec`.
+    /// Returns `1.0` when the track has no volume envelope.
+    pub fn track_volume_at_sec(&self, track: &str, sec: f64) -> f32 {
+        let Some(pts) = self.volume_envelopes.get(track) else {
+            return 1.0;
+        };
+        if pts.is_empty() {
+            return 1.0;
+        }
+        if sec <= pts[0].sec {
+            return pts[0].value;
+        }
+        let last = pts[pts.len() - 1];
+        if sec >= last.sec {
+            return last.value;
+        }
+        let idx = pts.partition_point(|p| p.sec < sec);
+        if idx == 0 {
+            return pts[0].value;
+        }
+        let a = pts[idx - 1];
+        let b = pts[idx];
+        let span = (b.sec - a.sec).max(1e-6);
+        let t = ((sec - a.sec) / span).clamp(0.0, 1.0) as f32;
+        a.value + (b.value - a.value) * t
+    }
+
+    /// Evaluate a track's continuous volume multiplier (`0.0..=1.0`) at musical `beat`.
+    pub fn track_volume_at_beat(&self, track: &str, beat: f64) -> f32 {
+        let Some(pts) = self.volume_envelopes.get(track) else {
+            return 1.0;
+        };
+        if pts.is_empty() {
+            return 1.0;
+        }
+        if beat <= pts[0].beat {
+            return pts[0].value;
+        }
+        let last = pts[pts.len() - 1];
+        if beat >= last.beat {
+            return last.value;
+        }
+        let idx = pts.partition_point(|p| p.beat < beat);
+        if idx == 0 {
+            return pts[0].value;
+        }
+        let a = pts[idx - 1];
+        let b = pts[idx];
+        let span = (b.beat - a.beat).max(1e-6);
+        let t = ((beat - a.beat) / span).clamp(0.0, 1.0) as f32;
+        a.value + (b.value - a.value) * t
+    }
 }

@@ -8,8 +8,8 @@ use std::f64::consts::PI;
 use std::sync::OnceLock;
 
 use crate::model::{
-    CompiledTake, GlobalChordEvent, NoteEvent, PitchExpression, SectionPlacement, SectionTrackPart,
-    Song, SourceRef, TrackSpec, ValidationIssue, VibeDNA,
+    CompiledTake, EnvelopePoint, GlobalChordEvent, NoteEvent, PitchExpression, SectionPlacement,
+    SectionTrackPart, Song, SourceRef, TrackSpec, ValidationIssue, VibeDNA,
 };
 use crate::parser::{note_token_regex, parse_duration, resolve_pitch_atom, split_bars};
 use crate::theory::{apply_harmonic_color, drum_info, harmonic_tension, voice_chord, Chord};
@@ -1329,11 +1329,17 @@ pub fn compile_song(
         let Some(sec) = song.sections.get(&pl.name) else { continue };
         for (tname, part) in &sec.tracks {
             let Some(track) = song.tracks.get(tname) else { continue };
+            let motif_has_comp = part
+                .motif
+                .as_ref()
+                .and_then(|m| song.motifs.get(m))
+                .is_some_and(|s| s.comp.is_some() && s.notes.is_none());
             let evs = if track.role == "drums" {
                 realize_drums(song, &tempo_map, &router, pl, track, part)
             } else if part.arp.is_some() {
                 realize_arp(song, &tempo_map, &router, pl, track, part, &chord_timeline)
             } else if part.comp.is_some()
+                || motif_has_comp
                 || (track.role == "chords" && part.notes.is_none() && part.motif.is_none())
             {
                 realize_comping(song, &tempo_map, &router, pl, track, part, &chord_timeline)
@@ -1381,6 +1387,8 @@ pub fn compile_song(
     let mut all_issues = parse_issues;
     all_issues.extend(lint_compiled_take(&events, &placements));
 
+    let volume_envelopes = build_volume_envelopes(song, &placements, &tempo_map);
+
     CompiledTake {
         song: song.clone(),
         seed: eff_seed,
@@ -1393,7 +1401,89 @@ pub fn compile_song(
         total_seconds,
         tempo_curve: tempo_map.curve,
         issues: all_issues,
+        volume_envelopes,
     }
+}
+
+/// Compile per-section `volume:` envelopes into continuous beat/second automation timelines
+/// per track. Sections without an explicit `volume:` reset smoothly to `1.0` so earlier
+/// fade-outs never silence subsequent sections.
+fn build_volume_envelopes(
+    song: &Song,
+    placements: &[SectionPlacement],
+    tempo_map: &TempoMap,
+) -> BTreeMap<String, Vec<EnvelopePoint>> {
+    let mut tracks_with_env: Vec<String> = Vec::new();
+    for pl in placements {
+        let Some(sec) = song.sections.get(&pl.name) else {
+            continue;
+        };
+        for (tname, part) in &sec.tracks {
+            if part.volume_env.is_some() && !tracks_with_env.contains(tname) {
+                tracks_with_env.push(tname.clone());
+            }
+        }
+    }
+
+    let mut result = BTreeMap::new();
+    for tname in tracks_with_env {
+        let mut pts: Vec<EnvelopePoint> = Vec::new();
+        for pl in placements {
+            let span = (pl.end_beat - pl.start_beat).max(0.01);
+            let end_b = (pl.end_beat - 1e-3).max(pl.start_beat);
+            let env_opt = song
+                .sections
+                .get(&pl.name)
+                .and_then(|s| s.tracks.get(&tname))
+                .and_then(|p| p.volume_env.as_ref());
+
+            if let Some(raw_pts) = env_opt {
+                if raw_pts.len() == 1 {
+                    let v = raw_pts[0] as f32;
+                    pts.push(EnvelopePoint {
+                        beat: pl.start_beat,
+                        sec: tempo_map.beat_to_sec(pl.start_beat),
+                        value: v,
+                    });
+                    pts.push(EnvelopePoint {
+                        beat: end_b,
+                        sec: tempo_map.beat_to_sec(end_b),
+                        value: v,
+                    });
+                } else {
+                    let denom = (raw_pts.len() - 1) as f64;
+                    for (k, &val) in raw_pts.iter().enumerate() {
+                        let frac = k as f64 / denom;
+                        let b = if k + 1 == raw_pts.len() {
+                            end_b
+                        } else {
+                            pl.start_beat + frac * span
+                        };
+                        pts.push(EnvelopePoint {
+                            beat: b,
+                            sec: tempo_map.beat_to_sec(b),
+                            value: val as f32,
+                        });
+                    }
+                }
+            } else {
+                pts.push(EnvelopePoint {
+                    beat: pl.start_beat,
+                    sec: tempo_map.beat_to_sec(pl.start_beat),
+                    value: 1.0,
+                });
+                pts.push(EnvelopePoint {
+                    beat: end_b,
+                    sec: tempo_map.beat_to_sec(end_b),
+                    value: 1.0,
+                });
+            }
+        }
+        if !pts.is_empty() {
+            result.insert(tname, pts);
+        }
+    }
+    result
 }
 
 /// Deterministic human pitch inflection & breath phrasing pass driven by each track's

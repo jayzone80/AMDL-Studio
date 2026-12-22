@@ -1659,16 +1659,37 @@ impl eframe::App for StudioApp {
                                             if name_resp.clicked() {
                                                 track_to_focus = Some(name.clone());
                                             }
-                                            if is_focused {
+                                            let has_env = self.take.volume_envelopes.contains_key(name);
+                                            if is_focused || has_env {
                                                 ui.with_layout(
                                                     egui::Layout::right_to_left(egui::Align::Center),
                                                     |ui| {
-                                                        ui.label(
-                                                            egui::RichText::new("FOCUS")
-                                                                .monospace()
-                                                                .small()
-                                                                .color(rcol),
-                                                        );
+                                                        if is_focused {
+                                                            ui.label(
+                                                                egui::RichText::new("FOCUS")
+                                                                    .monospace()
+                                                                    .small()
+                                                                    .color(rcol),
+                                                            );
+                                                        }
+                                                        if has_env {
+                                                            let env_resp = ui
+                                                                .add(
+                                                                    egui::Label::new(
+                                                                        egui::RichText::new("ENV")
+                                                                            .monospace()
+                                                                            .small()
+                                                                            .color(EMERALD),
+                                                                    )
+                                                                    .sense(Sense::click()),
+                                                                )
+                                                                .on_hover_text(
+                                                                    "Click to view this track's volume envelope curve in the Piano Roll",
+                                                                );
+                                                            if env_resp.clicked() {
+                                                                track_to_focus = Some(name.clone());
+                                                            }
+                                                        }
                                                     },
                                                 );
                                             }
@@ -2474,6 +2495,68 @@ impl StudioApp {
                                 clicked_note = Some((idx, ev.clone()));
                             }
                         }
+                    }
+                }
+            }
+
+            // Volume envelope automation overlay when a track with `volume:` envelopes is focused or soloed
+            let env_target_track: Option<String> = self.focused_track.clone().or_else(|| {
+                if self.solo_tracks.len() == 1 {
+                    self.solo_tracks.iter().next().cloned()
+                } else {
+                    None
+                }
+            });
+            if let Some(ref ft) = env_target_track {
+                if let Some(env_pts) = self.take.volume_envelopes.get(ft) {
+                    if env_pts.len() >= 2 {
+                        let role = self
+                            .take
+                            .song
+                            .tracks
+                            .get(ft)
+                            .map(|t| t.role.as_str())
+                            .unwrap_or("lead");
+                        let base_rgb = role_color(role);
+                        let line_col = rgb_to_color32(base_rgb, 220);
+                        let fill_col = rgb_to_color32(base_rgb, 26);
+                        let ep = p.with_clip_rect(pitch_rect);
+
+                        let pad_y = 8.0_f32;
+                        let usable_h = (pitch_rect.height() - pad_y * 2.0).max(16.0);
+                        let pt_to_pos = |beat: f64, val: f32| -> Pos2 {
+                            let x = rect.min.x + margin_left + (beat as f32) * self.px_per_beat;
+                            let y = pitch_rect.max.y - pad_y - val.clamp(0.0, 1.0) * usable_h;
+                            Pos2::new(x, y)
+                        };
+
+                        for win in env_pts.windows(2) {
+                            let p0 = pt_to_pos(win[0].beat, win[0].value);
+                            let p1 = pt_to_pos(win[1].beat, win[1].value);
+                            // Soft translucent fill under curve
+                            ep.add(egui::Shape::convex_polygon(
+                                vec![
+                                    p0,
+                                    p1,
+                                    Pos2::new(p1.x, pitch_rect.max.y),
+                                    Pos2::new(p0.x, pitch_rect.max.y),
+                                ],
+                                fill_col,
+                                Stroke::NONE,
+                            ));
+                            ep.line_segment([p0, p1], Stroke::new(2.0_f32, line_col));
+                        }
+                        for pt in env_pts {
+                            let pos = pt_to_pos(pt.beat, pt.value);
+                            ep.circle_filled(pos, 3.0_f32, line_col);
+                        }
+                        ep.text(
+                            Pos2::new(pitch_rect.min.x + 8.0, pitch_rect.min.y + 10.0),
+                            Align2::LEFT_CENTER,
+                            format!("VOL ENV · {ft} (0%–100%)"),
+                            FontId::monospace(10.0),
+                            line_col,
+                        );
                     }
                 }
             }

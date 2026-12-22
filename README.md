@@ -95,6 +95,7 @@ cargo build --release
 - `Space` — Play / Pause · `Esc` — Stop & rewind · `L` — Toggle loop
 - **Per-track `Seed` + `Roll`** & `Roll All (R)` — Edit or re-roll any track's own `seed:` in `.amdl` independently (`Undo` restores history)
 - **Opt-in `Tune` (`autotune: 0.0..1.0`)** — Shown on tracks with `autotune:` enabled (vocals, winds, strings, slide); lowers from `1.00` (locked 12-TET) toward `0.00` for deterministic pitch scoop, natural intonation drift, delayed vibrato, and breath phrasing (audible live, exported as 14-bit MIDI Pitch Bend & YuE2 phrasing)
+- **Per-track `ENV` (`volume: 0.15 -> 1.00`)** — Continuous per-section volume envelopes (buildups, swells, fade-outs) rendered live in the synth, `.sf2` / MIDI Out (`CC 11` Expression), and MIDI export; click **`ENV`**, focus, or solo (`S`) a track to view its automation curve over the Piano Roll
 - **Live `BPM` & `Sw` (Swing)** — Drag in the top bar to audition tempo/swing live without moving the playhead (saves to `.amdl` on release)
 - **Click section strip** — Loop section (`Shift+Click` to extend) · **`Shift + Drag` Piano Roll** — Select & loop any custom bar range
 - **`Copy Ref` (`Ctrl+C`)** — Copy selected bar/time range to clipboard for your coding agent

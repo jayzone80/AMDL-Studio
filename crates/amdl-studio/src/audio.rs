@@ -68,6 +68,8 @@ struct EngineInner {
     solo_tracks: HashSet<String>,
     track_gains: HashMap<String, f32>,
     track_channels: HashMap<String, u8>,
+    track_slots: HashMap<String, u8>,
+    last_cc11: HashMap<u8, u8>,
 
     // Audio engines
     builtin: RealtimeSynth,
@@ -95,6 +97,7 @@ struct EngineInner {
 impl EngineInner {
     fn new(sample_rate: f32, take: Arc<CompiledTake>) -> Self {
         let track_channels = assign_midi_channels(&take);
+        let track_slots = assign_track_slots(&take);
         Self {
             sample_rate,
             take,
@@ -108,6 +111,8 @@ impl EngineInner {
             solo_tracks: HashSet::new(),
             track_gains: HashMap::new(),
             track_channels,
+            track_slots,
+            last_cc11: HashMap::new(),
             builtin: RealtimeSynth::new(sample_rate, 72),
             sf2_synth: None,
             use_sf2: false,
@@ -179,11 +184,38 @@ impl EngineInner {
     fn seek_to(&mut self, sec: f64) {
         let clamped = sec.clamp(0.0, self.take.total_seconds.max(0.01));
         self.all_notes_off();
+        self.last_cc11.clear();
         self.playhead_sec = clamped;
         self.next_event_idx = self
             .take
             .events
             .partition_point(|e| e.start_sec < clamped - 1e-4);
+        self.sync_volume_envelopes(clamped);
+    }
+
+    fn sync_volume_envelopes(&mut self, now_sec: f64) {
+        if self.take.volume_envelopes.is_empty() {
+            return;
+        }
+        let tracks: Vec<String> = self.take.volume_envelopes.keys().cloned().collect();
+        for tname in tracks {
+            let v = self.take.track_volume_at_sec(&tname, now_sec);
+            if let Some(&slot) = self.track_slots.get(&tname) {
+                self.builtin.set_track_volume(slot as usize, v);
+            }
+            if let Some(&ch) = self.track_channels.get(&tname) {
+                let cc = (v.clamp(0.0, 1.0) * 127.0).round() as u8;
+                if self.last_cc11.get(&ch) != Some(&cc) {
+                    self.last_cc11.insert(ch, cc);
+                    if let Some(ref mut sf) = self.sf2_synth {
+                        sf.process_midi_message(ch as i32, 0xB0, 11, cc as i32);
+                    }
+                    if let Some(ref mut conn) = self.midi_conn {
+                        let _ = conn.send(&[0xB0 | (ch & 0x0F), 11, cc & 0x7F]);
+                    }
+                }
+            }
+        }
     }
 
     fn flush_due_note_offs(&mut self, now_sec: f64) {
@@ -232,7 +264,8 @@ impl EngineInner {
                 sf.note_on(ch as i32, ev.pitch as i32, vel as i32);
             }
         } else {
-            self.builtin.trigger_with_expression(
+            let slot = *self.track_slots.get(&ev.track).unwrap_or(&0);
+            self.builtin.trigger_full(
                 &ev.role,
                 &prog,
                 ev.pitch,
@@ -241,6 +274,7 @@ impl EngineInner {
                 pan,
                 ev.is_drum,
                 ev.pitch_expr,
+                slot,
             );
         }
 
@@ -293,6 +327,9 @@ impl EngineInner {
     fn render_stereo_block(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         let frames = out_l.len();
         let dt = 1.0 / self.sample_rate as f64;
+        if self.playing {
+            self.sync_volume_envelopes(self.playhead_sec);
+        }
 
         // Smooth decay on peak & track activity meters
         let decay = (0.9994f32).powi(frames as i32);
@@ -408,6 +445,14 @@ fn assign_midi_channels(take: &CompiledTake) -> HashMap<String, u8> {
     map
 }
 
+fn assign_track_slots(take: &CompiledTake) -> HashMap<String, u8> {
+    let mut map = HashMap::new();
+    for (idx, name) in take.song.track_order.iter().enumerate() {
+        map.insert(name.clone(), ((idx + 1).min(31)) as u8);
+    }
+    map
+}
+
 pub struct AudioEngine {
     inner: Arc<Mutex<EngineInner>>,
     _stream: Option<cpal::Stream>,
@@ -490,6 +535,9 @@ impl AudioEngine {
         if let Ok(mut g) = self.inner.lock() {
             let was_playing = g.playing;
             g.track_channels = assign_midi_channels(&new_take);
+            g.track_slots = assign_track_slots(&new_take);
+            g.builtin.reset_track_volumes();
+            g.last_cc11.clear();
             g.take = new_take;
             g.send_program_setup();
             let clamped = target_sec.clamp(0.0, g.take.total_seconds.max(0.01));
@@ -498,6 +546,7 @@ impl AudioEngine {
                 .take
                 .events
                 .partition_point(|e| e.start_sec < clamped - 1e-4);
+            g.sync_volume_envelopes(clamped);
             g.playing = was_playing;
         }
     }
@@ -508,6 +557,9 @@ impl AudioEngine {
             let prev_t = g.playhead_sec;
             let was_playing = g.playing;
             g.track_channels = assign_midi_channels(&new_take);
+            g.track_slots = assign_track_slots(&new_take);
+            g.builtin.reset_track_volumes();
+            g.last_cc11.clear();
             g.take = new_take;
             g.send_program_setup();
             if preserve_playhead {
@@ -517,6 +569,7 @@ impl AudioEngine {
                     .take
                     .events
                     .partition_point(|e| e.start_sec < clamped - 1e-4);
+                g.sync_volume_envelopes(clamped);
                 g.playing = was_playing;
             } else {
                 g.seek_to(0.0);

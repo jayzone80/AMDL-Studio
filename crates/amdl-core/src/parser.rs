@@ -86,6 +86,38 @@ pub fn parse_energy(val: Option<&Value>) -> (f64, f64) {
     (0.65, 0.65)
 }
 
+/// Parse an optional per-section track volume envelope:
+/// - Single number: `0.65`
+/// - Arrow chain: `"0.15 -> 1.00"` or `"0.10 -> 0.95 -> 0.00"`
+/// - YAML sequence: `[0.15, 0.90, 0.25]`
+pub fn parse_volume_envelope(val: Option<&Value>) -> Option<Vec<f64>> {
+    let v = val?;
+    if let Some(f) = v.as_f64() {
+        return Some(vec![f.clamp(0.0, 1.0)]);
+    }
+    if let Some(s) = v.as_str() {
+        let pts: Vec<f64> = s
+            .split("->")
+            .filter_map(|part| part.trim().parse::<f64>().ok())
+            .map(|f| f.clamp(0.0, 1.0))
+            .collect();
+        if !pts.is_empty() {
+            return Some(pts);
+        }
+    }
+    if let Some(seq) = v.as_sequence() {
+        let pts: Vec<f64> = seq
+            .iter()
+            .filter_map(|x| x.as_f64())
+            .map(|f| f.clamp(0.0, 1.0))
+            .collect();
+        if !pts.is_empty() {
+            return Some(pts);
+        }
+    }
+    None
+}
+
 /// Split a `|`-delimited bar pattern ignoring `|` inside `{...}` or `(...)`.
 pub fn split_bars(pattern: &str) -> Vec<String> {
     let s = pattern.trim();
@@ -679,6 +711,7 @@ pub fn load_song_str(yaml_text: &str, source_path: Option<String>) -> Result<(So
                         part.density = pm.get("density").and_then(|x| x.as_f64());
                         part.syncopate = pm.get("syncopate").and_then(|x| x.as_f64());
                         part.velocity_scale = val_f64(pm.get("velocity_scale"), 1.0);
+                        part.volume_env = parse_volume_envelope(pm.get("volume"));
                         if let Some(seq) = pm.get("pick").and_then(|x| x.as_sequence()) {
                             part.pick = seq
                                 .iter()

@@ -195,6 +195,37 @@ pub fn export_midi(take: &CompiledTake, output_path: impl AsRef<Path>, ppqn: u16
         mev.push((0, 2, vec![0xB0 | ch, 7, tspec.volume & 0x7F]));
         mev.push((0, 3, vec![0xB0 | ch, 10, tspec.pan & 0x7F]));
 
+        // Emit continuous CC 11 (Expression) curve when this track defines per-section volume envelopes
+        if let Some(env_pts) = take.volume_envelopes.get(tname) {
+            let mut last_cc: Option<u8> = None;
+            let mut push_cc = |sec: f64, val: f32, prio: u8| {
+                let cc = (val.clamp(0.0, 1.0) * 127.0).round() as u8;
+                if last_cc != Some(cc) {
+                    mev.push((sec_to_tick(sec), prio, vec![0xB0 | ch, 11, cc & 0x7F]));
+                    last_cc = Some(cc);
+                }
+            };
+            if let Some(first) = env_pts.first() {
+                push_cc(first.sec, first.value, 9);
+            }
+            for win in env_pts.windows(2) {
+                let a = win[0];
+                let b = win[1];
+                let dt = (b.sec - a.sec).max(0.0);
+                if (b.value - a.value).abs() > 0.01 && dt > 0.03 {
+                    let steps = ((dt / 0.04).ceil() as usize).clamp(1, 256);
+                    for s in 1..=steps {
+                        let frac = s as f64 / steps as f64;
+                        let sec = a.sec + dt * frac;
+                        let val = a.value + (b.value - a.value) * frac as f32;
+                        push_cc(sec, val, 15);
+                    }
+                } else {
+                    push_cc(b.sec, b.value, 15);
+                }
+            }
+        }
+
         let has_pitch_expr = tspec.role != "drums" && evs.iter().any(|e| e.pitch_expr.is_active());
         if has_pitch_expr {
             // Standard GM RPN 0,0: Pitch Bend Sensitivity = +/- 2 semitones (200 cents)
@@ -564,6 +595,7 @@ pub fn import_midi(path: impl AsRef<Path>) -> Result<CompiledTake, String> {
         total_seconds,
         tempo_curve: vec![(0.0, base_bpm)],
         issues: vec![],
+        volume_envelopes: BTreeMap::new(),
     })
 }
 

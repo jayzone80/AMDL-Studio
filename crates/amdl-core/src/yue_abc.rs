@@ -1078,5 +1078,6 @@ pub fn import_abc(path: impl AsRef<Path>) -> Result<CompiledTake, String> {
         total_seconds,
         tempo_curve: vec![(0.0, tempo)],
         issues: vec![],
+        volume_envelopes: BTreeMap::new(),
     })
 }
