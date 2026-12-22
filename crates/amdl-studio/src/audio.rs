@@ -232,7 +232,7 @@ impl EngineInner {
                 sf.note_on(ch as i32, ev.pitch as i32, vel as i32);
             }
         } else {
-            self.builtin.trigger_with_program(
+            self.builtin.trigger_with_expression(
                 &ev.role,
                 &prog,
                 ev.pitch,
@@ -240,6 +240,7 @@ impl EngineInner {
                 ev.duration_sec.max(0.05) as f32,
                 pan,
                 ev.is_drum,
+                ev.pitch_expr,
             );
         }
 

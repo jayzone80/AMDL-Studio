@@ -29,7 +29,7 @@ use amdl_core::model::{CompiledTake, NoteEvent, Song, SourceRef};
 use amdl_core::theory::midi_to_name;
 use amdl_core::{
     compile_song, export_comfyui_yue2_workflow, export_midi, export_standard_abc, load_song_file,
-    patch_yaml_tempo_and_swing, patch_yaml_track_seeds,
+    patch_yaml_tempo_and_swing, patch_yaml_track_autotune, patch_yaml_track_seeds,
 };
 
 use audio::{find_default_soundfont, AudioEngine, SynthBackend};
@@ -208,6 +208,8 @@ struct StudioApp {
     track_gains: HashMap<String, f32>,
     edit_track_seeds: BTreeMap<String, i64>,
     track_seed_dirty: Option<String>,
+    edit_track_autotune: BTreeMap<String, f64>,
+    track_autotune_dirty: Option<String>,
 
     // Live editable song parameters (synced on open/reload, patched surgically on release)
     edit_tempo: f64,
@@ -275,6 +277,8 @@ impl StudioApp {
             track_gains: HashMap::new(),
             edit_track_seeds: BTreeMap::new(),
             track_seed_dirty: None,
+            edit_track_autotune: BTreeMap::new(),
+            track_autotune_dirty: None,
             edit_tempo: 120.0,
             edit_swing: 0.50,
             tempo_swing_dirty: false,
@@ -430,11 +434,61 @@ impl StudioApp {
 
     fn sync_track_seed_cache(&mut self) {
         self.edit_track_seeds.clear();
-        for name in self.take.song.tracks.keys() {
+        self.edit_track_autotune.clear();
+        for (name, spec) in &self.take.song.tracks {
             let eff = self.effective_track_seed(name);
             self.edit_track_seeds.insert(name.clone(), eff);
+            if let Some(at) = spec.autotune {
+                self.edit_track_autotune.insert(name.clone(), at);
+            }
         }
         self.track_seed_dirty = None;
+        self.track_autotune_dirty = None;
+    }
+
+    fn set_track_autotune(&mut self, track_name: &str, autotune: f64, write_disk: bool) {
+        if self.song_path.is_none() {
+            return;
+        }
+        let clamped = (autotune * 100.0).round().clamp(0.0, 100.0) / 100.0;
+        let cur_beat = self.sec_to_beat(self.audio.telemetry().playhead_sec);
+        let t0 = Instant::now();
+        let mut song: Song = self.take.song.clone();
+        if let Some(tr) = song.tracks.get_mut(track_name) {
+            tr.autotune = Some(clamped);
+        }
+        self.edit_track_autotune.insert(track_name.to_string(), clamped);
+        let new_take = Arc::new(compile_song(&song, None, None, vec![]));
+        let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+        self.note_sublanes = compute_note_sublanes(&new_take);
+        self.take = Arc::clone(&new_take);
+        let target_sec = self.beat_to_sec(cur_beat);
+        self.audio.swap_take_at_sec(new_take, target_sec);
+        self.recompute_loop_seconds();
+        self.last_reload_ms = elapsed_ms;
+        self.session_dirty = true;
+
+        if write_disk {
+            if let Some(ref path) = self.song_path {
+                if let Ok(raw) = fs::read_to_string(path) {
+                    let mut map = BTreeMap::new();
+                    map.insert(track_name.to_string(), clamped);
+                    let patched = patch_yaml_track_autotune(&raw, &map);
+                    if let Some(ref w) = self.watcher {
+                        w.suppress_self_write(Duration::from_millis(450));
+                    }
+                    if let Err(e) = fs::write(path, patched) {
+                        self.set_toast(format!("Failed saving autotune: {e}"), CORAL);
+                        return;
+                    }
+                }
+            }
+            self.set_toast(
+                format!("Saved '{track_name}' autotune={clamped:.2} to .amdl"),
+                EMERALD,
+            );
+        }
     }
 
     fn apply_track_seeds(
@@ -1545,6 +1599,8 @@ impl eframe::App for StudioApp {
                     let mut track_to_focus: Option<String> = None;
                     let mut track_seed_preview: Option<(String, i64)> = None;
                     let mut track_seed_commit: Option<(String, i64)> = None;
+                    let mut track_at_preview: Option<(String, f64)> = None;
+                    let mut track_at_commit: Option<(String, f64)> = None;
 
                     for (name, spec) in &tracks {
                         let rcol = rgb_to_color32(role_color(&spec.role), 255);
@@ -1732,6 +1788,49 @@ impl eframe::App for StudioApp {
                                         track_to_roll = Some(name.clone());
                                     }
                                 });
+
+                                // Row 3 (opt-in tracks only): Autotune 0..1 when declared on this track in `.amdl`
+                                if let Some(spec_at) = spec.autotune {
+                                    ui.add_space(3.0);
+                                    ui.horizontal(|ui| {
+                                        let at_val = self
+                                            .edit_track_autotune
+                                            .entry(name.clone())
+                                            .or_insert(spec_at);
+                                        let lbl_col = if *at_val < 0.99 { AMBER } else { TEXT_DIM };
+                                        ui.label(
+                                            egui::RichText::new("Tune")
+                                                .monospace()
+                                                .small()
+                                                .color(lbl_col),
+                                        );
+                                        let sl = ui
+                                            .add(
+                                                egui::Slider::new(at_val, 0.0..=1.0)
+                                                    .step_by(0.05)
+                                                    .fixed_decimals(2),
+                                            )
+                                            .on_hover_text(
+                                                "Autotune (1.00 = locked 12-TET pitch, 0.00 = expressive pitch scoop, natural drift, delayed vibrato & breath phrasing). Double-click to reset.",
+                                            );
+                                        if sl.double_clicked() {
+                                            *at_val = 1.0;
+                                            self.track_autotune_dirty = None;
+                                            track_at_commit = Some((name.clone(), 1.0));
+                                        } else {
+                                            if sl.changed() {
+                                                self.track_autotune_dirty = Some(name.clone());
+                                                track_at_preview = Some((name.clone(), *at_val));
+                                            }
+                                            if (sl.drag_stopped() || sl.lost_focus())
+                                                && self.track_autotune_dirty.as_deref() == Some(name.as_str())
+                                            {
+                                                self.track_autotune_dirty = None;
+                                                track_at_commit = Some((name.clone(), *at_val));
+                                            }
+                                        }
+                                    });
+                                }
                             });
                         ui.add_space(5.0);
                     }
@@ -1743,6 +1842,11 @@ impl eframe::App for StudioApp {
                         self.set_track_seed(&t, s, true);
                     } else if let Some((t, s)) = track_seed_preview {
                         self.set_track_seed(&t, s, false);
+                    }
+                    if let Some((t, a)) = track_at_commit {
+                        self.set_track_autotune(&t, a, true);
+                    } else if let Some((t, a)) = track_at_preview {
+                        self.set_track_autotune(&t, a, false);
                     }
                     if let Some(t) = track_to_focus {
                         if self.focused_track.as_deref() == Some(t.as_str()) {

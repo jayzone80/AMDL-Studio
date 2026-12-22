@@ -8,8 +8,8 @@ use std::f64::consts::PI;
 use std::sync::OnceLock;
 
 use crate::model::{
-    CompiledTake, GlobalChordEvent, NoteEvent, SectionPlacement, SectionTrackPart, Song, SourceRef,
-    TrackSpec, ValidationIssue, VibeDNA,
+    CompiledTake, GlobalChordEvent, NoteEvent, PitchExpression, SectionPlacement, SectionTrackPart,
+    Song, SourceRef, TrackSpec, ValidationIssue, VibeDNA,
 };
 use crate::parser::{note_token_regex, parse_duration, resolve_pitch_atom, split_bars};
 use crate::theory::{apply_harmonic_color, drum_info, harmonic_tension, voice_chord, Chord};
@@ -418,6 +418,7 @@ fn make_note_event(
         is_ornament,
         is_ghost,
         source,
+        pitch_expr: PitchExpression::default(),
     }
 }
 
@@ -827,13 +828,14 @@ fn realize_bass_style(
         let third = root + if chord.intervals.contains(&3) { 3 } else { 4 };
         let oct_up = root + 12;
 
-        let mut plan: Vec<(f64, f64, i32, f64)> = Vec::new();
+        // (offset, dur, pitch, vel, is_chromatic_approach)
+        let mut plan: Vec<(f64, f64, i32, f64, bool)> = Vec::new();
         match style.as_str() {
-            "pedal" => plan.push((0.0, bpb, root, 90.0)),
+            "pedal" => plan.push((0.0, bpb, root, 90.0, false)),
             "root" => {
-                plan.push((0.0, bpb * 0.5, root, 94.0));
+                plan.push((0.0, bpb * 0.5, root, 94.0, false));
                 if bar_rng.f64() < 0.7 {
-                    plan.push((bpb * 0.5, bpb * 0.5, root, 82.0));
+                    plan.push((bpb * 0.5, bpb * 0.5, root, 82.0, false));
                 }
             }
             "octave_pulse" => {
@@ -853,46 +855,46 @@ fn realize_bass_style(
                     } else {
                         74.0
                     };
-                    plan.push((s as f64 * 0.5, 0.42, p, vel));
+                    plan.push((s as f64 * 0.5, 0.42, p, vel, false));
                 }
             }
             "syncopated" => {
-                plan.push((0.0, 1.25, root, 98.0));
+                plan.push((0.0, 1.25, root, 98.0, false));
                 if bar_rng.f64() < 0.75 {
-                    plan.push((1.5, 0.5, fifth, 84.0));
+                    plan.push((1.5, 0.5, fifth, 84.0, false));
                 }
                 let p3 = if bar_rng.f64() < 0.5 { oct_up } else { third };
-                plan.push((2.5, 0.75, p3, 88.0));
+                plan.push((2.5, 0.75, p3, 88.0, false));
                 if bar_rng.f64() < 0.65 {
                     let next_r = next_chord.map(|c| (octv + 1) * 12 + c.bass_pc).unwrap_or(root);
                     let pickup = next_r - if bar_rng.f64() < 0.5 { 1 } else { 2 };
-                    plan.push((3.5, 0.5, pickup, 78.0));
+                    plan.push((3.5, 0.5, pickup, 78.0, true));
                 }
             }
             "walking" => {
                 let next_r = next_chord.map(|c| (octv + 1) * 12 + c.bass_pc).unwrap_or(root);
                 let approach = next_r + if bar_rng.f64() < 0.6 { -1 } else { 1 };
-                let walk = [root, third, fifth, approach];
-                for (i, &p) in walk.iter().take(bpb as usize).enumerate() {
-                    plan.push((i as f64, 0.92, p, if i % 2 == 0 { 92.0 } else { 84.0 }));
+                let walk = [(root, false), (third, false), (fifth, false), (approach, true)];
+                for (i, &(p, is_app)) in walk.iter().take(bpb as usize).enumerate() {
+                    plan.push((i as f64, 0.92, p, if i % 2 == 0 { 92.0 } else { 84.0 }, is_app));
                 }
             }
             _ => {
                 // root_fifth
-                plan.push((0.0, 1.5, root, 96.0));
+                plan.push((0.0, 1.5, root, 96.0, false));
                 let p2 = if bar_rng.f64() < 0.7 { fifth } else { root };
-                plan.push((1.5, 0.5, p2, 78.0));
-                plan.push((2.0, 1.5, fifth, 88.0));
+                plan.push((1.5, 0.5, p2, 78.0, false));
+                plan.push((2.0, 1.5, fifth, 88.0, false));
                 if bar_rng.f64() < 0.65 {
                     let approach = next_chord
                         .map(|c| (octv + 1) * 12 + c.bass_pc - 1)
                         .unwrap_or(root + 10);
-                    plan.push((3.5, 0.5, approach, 74.0));
+                    plan.push((3.5, 0.5, approach, 74.0, true));
                 }
             }
         }
 
-        for (i, (off, dur, p, vel)) in plan.into_iter().enumerate() {
+        for (i, (off, dur, p, vel, is_approach)) in plan.into_iter().enumerate() {
             if off >= bpb - 1e-4 {
                 continue;
             }
@@ -904,7 +906,7 @@ fn realize_bass_style(
                 bar_in_section: b,
                 token_index: i,
             };
-            events.push(make_note_event(
+            let mut ev = make_note_event(
                 song,
                 tempo_map,
                 router,
@@ -923,7 +925,13 @@ fn realize_bass_style(
                 false,
                 None,
                 src,
-            ));
+            );
+            // Intentional chromatic bass leading/approach tones resolve into the next bar's root
+            // and should not be flagged as harmonic clashes by the linter or diagnostic sheet.
+            if is_approach {
+                ev.tension = ev.tension.min(0.35);
+            }
+            events.push(ev);
         }
     }
     events
@@ -1230,7 +1238,7 @@ fn lint_compiled_take(events: &[NoteEvent], sections: &[SectionPlacement]) -> Ve
         }
         let clashes = events
             .iter()
-            .filter(|e| e.section == pl.name && !e.is_drum && e.tension >= 0.85)
+            .filter(|e| e.section == pl.name && !e.is_drum && !e.is_ornament && e.tension >= 0.85)
             .count();
         if clashes > 0 {
             issues.push(ValidationIssue::new(
@@ -1353,6 +1361,17 @@ pub fn compile_song(
             .then_with(|| a.pitch.cmp(&b.pitch))
     });
 
+    // Apply per-track anti-autotune pitch expression (scoop, intonation drift, delayed vibrato,
+    // and natural breath phrasing) deterministically per track seed.
+    apply_autotune_expression(song, &router, &mut events);
+
+    events.sort_by(|a, b| {
+        a.start_sec
+            .total_cmp(&b.start_sec)
+            .then_with(|| a.channel.cmp(&b.channel))
+            .then_with(|| a.pitch.cmp(&b.pitch))
+    });
+
     let max_ev_end = events
         .iter()
         .map(|e| e.start_sec + e.duration_sec)
@@ -1374,5 +1393,152 @@ pub fn compile_song(
         total_seconds,
         tempo_curve: tempo_map.curve,
         issues: all_issues,
+    }
+}
+
+/// Deterministic human pitch inflection & breath phrasing pass driven by each track's
+/// `autotune: 0.0..=1.0` (`1.0` = clean 12-TET pitch; `0.0` = full raw live take).
+fn apply_autotune_expression(song: &Song, router: &SeedRouter, events: &mut [NoteEvent]) {
+    let bpb = song.beats_per_bar();
+    let drift_beats = (song.vibe.humanize.drift_bars * bpb).max(2.0);
+
+    for (tname, track) in &song.tracks {
+        let Some(at_val) = track.autotune else {
+            continue;
+        };
+        if track.role == "drums" || at_val >= 0.999 {
+            continue;
+        }
+        let raw = (1.0 - at_val).clamp(0.0, 1.0);
+        let amt = raw.powf(1.25);
+
+        let mut idxs: Vec<usize> = events
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.track == *tname && !e.is_drum)
+            .map(|(i, _)| i)
+            .collect();
+        if idxs.is_empty() {
+            continue;
+        }
+        idxs.sort_by(|&a, &b| {
+            events[a]
+                .start_beat
+                .total_cmp(&events[b].start_beat)
+                .then_with(|| events[a].pitch.cmp(&events[b].pitch))
+        });
+
+        let mut prev_idx: Option<usize> = None;
+        let mut prev_end_beat = -10.0_f64;
+        let mut prev_start_beat = -10.0_f64;
+        let mut prev_pitch: i32 = 60;
+
+        for &idx in &idxs {
+            let cur_start_beat = events[idx].start_beat;
+            let cur_dur_beats = events[idx].duration_beats;
+            let cur_dur_sec = events[idx].duration_sec;
+            let cur_pitch = events[idx].pitch as i32;
+            let cur_vel = events[idx].velocity;
+            let cur_sec_name = events[idx].section.clone();
+            let cur_bar = events[idx].bar;
+
+            // Detect simultaneous chord notes so polyphonic strikes don't cross-scoop each other
+            let is_chord_sibling = (cur_start_beat - prev_start_beat).abs() < 0.04;
+            let gap_beats = cur_start_beat - prev_end_beat;
+            let is_phrase_start = prev_idx.is_none() || gap_beats > 0.35;
+            let interval = if is_phrase_start || is_chord_sibling {
+                0
+            } else {
+                cur_pitch - prev_pitch
+            };
+
+            let salt = format!("at_{cur_start_beat:.3}_{cur_pitch}");
+            let mut rng = router.rng(&cur_sec_name, tname, cur_bar, &salt);
+            let slow_drift = router.drift(&cur_sec_name, tname, cur_start_beat, drift_beats, "pitch_drift");
+
+            // 1. Pitch scoop (restrained, musical glide into phrase starts & upward leaps)
+            let mut scoop_cents = 0.0_f64;
+            let mut scoop_sec = 0.0_f64;
+            if !is_chord_sibling && cur_dur_sec >= 0.16 {
+                if interval >= 3 {
+                    let base = 36.0 + (interval.min(9) as f64) * 8.5;
+                    scoop_cents = -(base * amt * rng.uniform(0.75, 1.18)).min(110.0);
+                    scoop_sec = (rng.uniform(0.050, 0.115) * (0.72 + 0.35 * amt))
+                        .min(cur_dur_sec * 0.36)
+                        .min(0.14);
+                } else if is_phrase_start || (interval >= 1 && rng.f64() < 0.45 * amt) {
+                    let base = if is_phrase_start { 26.0 + 38.0 * amt } else { 18.0 + 28.0 * amt };
+                    scoop_cents = -(base * rng.uniform(0.65, 1.20)).min(82.0);
+                    scoop_sec = (rng.uniform(0.042, 0.095) * (0.68 + 0.38 * amt))
+                        .min(cur_dur_sec * 0.32)
+                        .min(0.12);
+                } else if interval <= -3 && rng.f64() < 0.30 * amt {
+                    scoop_cents = ((16.0 + 26.0 * amt) * rng.uniform(0.70, 1.15)).min(48.0);
+                    scoop_sec = (rng.uniform(0.040, 0.080) * (0.68 + 0.35 * amt))
+                        .min(cur_dur_sec * 0.28);
+                } else if cur_dur_beats >= 1.0 && rng.f64() < 0.35 * amt {
+                    scoop_cents = -((15.0 + 24.0 * amt) * rng.uniform(0.70, 1.15));
+                    scoop_sec = (rng.uniform(0.042, 0.085) * (0.68 + 0.35 * amt))
+                        .min(cur_dur_sec * 0.28);
+                }
+            }
+
+            // 2. Organic intonation drift (subtle breath sag on held notes or gentle push on climaxes)
+            let mut drift_cents = (slow_drift * 5.5 + rng.gauss(0.0, 2.8)) * amt;
+            if cur_dur_sec >= 0.55 && !is_chord_sibling {
+                if interval >= 4 || cur_vel >= 98 {
+                    drift_cents += rng.uniform(2.0, 6.5) * amt;
+                } else {
+                    drift_cents -= rng.uniform(3.0, 10.0) * amt;
+                }
+            }
+            drift_cents = drift_cents.clamp(-15.0, 13.0);
+
+            // 3. Delayed natural vibrato on sustained notes
+            let (vibrato_cents, vibrato_hz, vibrato_delay_sec) =
+                if !is_chord_sibling && cur_dur_sec >= 0.40 {
+                    let delay = (rng.uniform(0.16, 0.28) * (1.12 - 0.20 * amt))
+                        .min(cur_dur_sec * 0.52);
+                    let hz = rng.uniform(4.8, 5.7);
+                    let dur_scale = (cur_dur_sec / 0.90).clamp(0.45, 1.20);
+                    let depth = (rng.uniform(7.0, 18.0) * amt * dur_scale).min(22.0);
+                    (depth, hz, delay)
+                } else {
+                    (0.0, 0.0, 0.0)
+                };
+
+            events[idx].pitch_expr = PitchExpression {
+                scoop_cents: scoop_cents as f32,
+                scoop_sec: scoop_sec as f32,
+                drift_cents: drift_cents as f32,
+                vibrato_cents: vibrato_cents as f32,
+                vibrato_hz: vibrato_hz as f32,
+                vibrato_delay_sec: vibrato_delay_sec as f32,
+            };
+
+            // 4. Natural breath gaps & subtle laid-back phrase-entry rubato
+            if !is_chord_sibling {
+                if is_phrase_start && cur_start_beat > 0.05 {
+                    let lag_ms = rng.uniform(3.0, 13.0) * amt;
+                    events[idx].start_sec += lag_ms / 1000.0;
+                    events[idx].timing_offset_ms += lag_ms;
+                }
+                if let Some(pidx) = prev_idx {
+                    let prev_dur_sec = events[pidx].duration_sec;
+                    let prev_dur_beats = events[pidx].duration_beats;
+                    if prev_dur_sec >= 0.65 && gap_beats < 0.20 {
+                        let breath_sec = rng.uniform(0.025, 0.070) * amt;
+                        events[pidx].duration_sec = (prev_dur_sec - breath_sec).max(0.14);
+                        if prev_dur_beats >= 1.5 && raw >= 0.45 {
+                            events[pidx].duration_beats = (prev_dur_beats - 0.25).max(0.5);
+                        }
+                    }
+                }
+                prev_idx = Some(idx);
+                prev_start_beat = cur_start_beat;
+                prev_end_beat = cur_start_beat + cur_dur_beats;
+                prev_pitch = cur_pitch;
+            }
+        }
     }
 }

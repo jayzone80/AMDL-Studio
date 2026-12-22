@@ -133,6 +133,11 @@ pub struct TrackSpec {
     pub feel: Option<String>,
     pub strum_ms: (f64, f64),
     pub seed: i64,
+    /// Optional pitch locking / autotune amount in `0.0..=1.0` (opt-in per track:
+    /// `None` = disabled / hidden in Studio; `Some(1.0)` = locked 12-TET; lower values
+    /// add deterministic pitch scoop, natural intonation drift, delayed vibrato & breath phrasing).
+    #[serde(default)]
+    pub autotune: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -241,6 +246,54 @@ pub struct SourceRef {
     pub token_index: usize,
 }
 
+/// Continuous per-note pitch inflection generated when a track's `autotune < 1.0`.
+/// Shared by `RealtimeSynth`, SMF Pitch Bend export, and YuE2 phrasing export.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub struct PitchExpression {
+    /// Initial pitch offset in cents (negative = scoop up from below).
+    pub scoop_cents: f32,
+    /// Glide time in seconds from `scoop_cents` to pitch center.
+    pub scoop_sec: f32,
+    /// Gradual intonation drift in cents toward the end of the note.
+    pub drift_cents: f32,
+    /// Natural vibrato depth in cents.
+    pub vibrato_cents: f32,
+    /// Natural vibrato rate in Hz.
+    pub vibrato_hz: f32,
+    /// Delay in seconds before vibrato blooms on sustained notes.
+    pub vibrato_delay_sec: f32,
+}
+
+impl PitchExpression {
+    #[inline]
+    pub fn is_active(&self) -> bool {
+        self.scoop_cents.abs() > 0.1
+            || self.drift_cents.abs() > 0.1
+            || self.vibrato_cents.abs() > 0.1
+    }
+
+    /// Evaluate instantaneous pitch deviation in cents at elapsed time `t` within a note of `hold_sec`.
+    #[inline]
+    pub fn offset_cents_at(&self, t: f32, hold_sec: f32) -> f32 {
+        let scoop = if self.scoop_sec > 0.001 && t < self.scoop_sec {
+            let u = (1.0 - t / self.scoop_sec).clamp(0.0, 1.0);
+            self.scoop_cents * u * u
+        } else {
+            0.0
+        };
+        let frac = (t / hold_sec.max(0.1)).clamp(0.0, 1.0);
+        let drift = self.drift_cents * (0.25 + 0.75 * frac * frac);
+        let vib = if self.vibrato_cents.abs() > 0.05 && t > self.vibrato_delay_sec {
+            let dt_v = t - self.vibrato_delay_sec;
+            let env = (dt_v / 0.22).clamp(0.0, 1.0);
+            self.vibrato_cents * env * (dt_v * self.vibrato_hz * std::f32::consts::TAU).sin()
+        } else {
+            0.0
+        };
+        scoop + drift + vib
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NoteEvent {
     pub track: String,
@@ -261,6 +314,8 @@ pub struct NoteEvent {
     pub is_ornament: bool,
     pub is_ghost: bool,
     pub source: SourceRef,
+    #[serde(default)]
+    pub pitch_expr: PitchExpression,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

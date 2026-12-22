@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use crate::model::{
-    CompiledTake, GlobalChordEvent, NoteEvent, SectionPlacement, Song, SourceRef, TrackSpec,
-    VibeDNA,
+    CompiledTake, GlobalChordEvent, NoteEvent, PitchExpression, SectionPlacement, Song, SourceRef,
+    TrackSpec, VibeDNA,
 };
 use crate::theory::{note_to_semi, parse_chord, parse_key, KeySignature};
 
@@ -81,11 +81,24 @@ fn yue2_section_tag(name: &str, has_lyrics: bool, song_has_lyrics: bool) -> Stri
     format!("[{low}]")
 }
 
+fn diatonic_step_below(midi: i32, key: &KeySignature) -> i32 {
+    let pcs = key.pitch_classes();
+    for step in [1, 2, 3] {
+        let cand = midi - step;
+        let pc = cand.rem_euclid(12);
+        if pcs.contains(&pc) {
+            return cand;
+        }
+    }
+    midi - 1
+}
+
 fn quantize_voice_bar(
     bar_events: &[&NoteEvent],
     bar_start: f64,
     beats_per_bar: f64,
     chords_in_bar: &[&GlobalChordEvent],
+    key: &KeySignature,
     use_flats: bool,
     slots_per_beat: usize,
 ) -> String {
@@ -128,7 +141,25 @@ fn quantize_voice_bar(
             p -= 12;
         }
         if slot_note[s_idx].is_none() {
-            slot_note[s_idx] = Some((p, dur_s));
+            // When anti-autotune produces a strong vocal scoop into a sustained note (dotted
+            // quarter or longer at L:1/16), express it natively in YuE2's 16th-note ABC dialect
+            // as a brief diatonic 1/16 approach tone into the held target note.
+            if slots_per_beat >= 4
+                && dur_s >= 6
+                && ev.pitch_expr.scoop_cents <= -52.0
+                && s_idx + 1 < total_slots
+                && slot_note[s_idx + 1].is_none()
+            {
+                let lead_p = diatonic_step_below(p, key).max(48);
+                if lead_p != p {
+                    slot_note[s_idx] = Some((lead_p, 1));
+                    slot_note[s_idx + 1] = Some((p, dur_s - 1));
+                } else {
+                    slot_note[s_idx] = Some((p, dur_s));
+                }
+            } else {
+                slot_note[s_idx] = Some((p, dur_s));
+            }
         }
     }
 
@@ -309,8 +340,8 @@ pub fn export_yue2_abc(take: &CompiledTake, output_path: Option<&Path>) -> Resul
                     .filter(|e| e.start_beat >= b_start - 0.05 && e.start_beat < b_end - 0.05)
                     .collect();
             }
-            vocal_bars.push(quantize_voice_bar(&v_evs, b_start, bpb, &bar_chords, use_flats, 4));
-            ins_bars.push(quantize_voice_bar(&i_evs, b_start, bpb, &[], use_flats, 4));
+            vocal_bars.push(quantize_voice_bar(&v_evs, b_start, bpb, &bar_chords, &pl.key, use_flats, 4));
+            ins_bars.push(quantize_voice_bar(&i_evs, b_start, bpb, &[], &pl.key, use_flats, 4));
         }
 
         for chunk_start in (0..vocal_bars.len()).step_by(4) {
@@ -639,6 +670,10 @@ pub fn infer_yue2_style(take: &CompiledTake) -> String {
         if !cleaned.to_lowercase().contains(&live_key.to_lowercase()) {
             parts.push(live_key);
         }
+        // Genre-neutral vocal/lead raw intonation hint when autotune is lowered
+        if let Some(cue) = autotune_style_cue(song, cleaned) {
+            parts.push(cue);
+        }
         return parts.join(", ");
     }
     let mut parts = vec![format!("{} feel", song.vibe.feel.replace('_', " "))];
@@ -667,7 +702,32 @@ pub fn infer_yue2_style(take: &CompiledTake) -> String {
     }
     parts.push(format!("{} bpm", song.tempo.round() as i32));
     parts.push(format!("{} {}", song.key.root_name, song.key.mode.replace('_', " ")));
+    if let Some(cue) = autotune_style_cue(song, "") {
+        parts.push(cue);
+    }
     parts.join(", ")
+}
+
+/// Lightweight, room- and genre-neutral intonation cue derived from opt-in `autotune:` settings.
+/// Intentionally avoids coloring production style (e.g. studio vs live); the song's `style:` owns that.
+fn autotune_style_cue(song: &Song, existing_style: &str) -> Option<String> {
+    let min_at = song
+        .tracks
+        .values()
+        .filter(|t| matches!(t.role.as_str(), "vocal" | "lead"))
+        .filter_map(|t| t.autotune)
+        .reduce(f64::min)?;
+    let low = existing_style.to_lowercase();
+    if low.contains("no autotune") || low.contains("zero autotune") || low.contains("no pitch correction") {
+        return None;
+    }
+    if min_at <= 0.30 {
+        Some("no autotune, natural pitch inflection".to_string())
+    } else if min_at <= 0.65 {
+        Some("no pitch correction, natural intonation".to_string())
+    } else {
+        None
+    }
 }
 
 const EMBEDDED_WORKFLOW_TEMPLATE: &str = include_str!("../../../workflows/comfyui_yue2_amdl.json");
@@ -930,6 +990,7 @@ pub fn import_abc(path: impl AsRef<Path>) -> Result<CompiledTake, String> {
                     bar_in_section: bar,
                     token_index: i,
                 },
+                pitch_expr: PitchExpression::default(),
             });
             cursor += dur;
         }
@@ -969,6 +1030,7 @@ pub fn import_abc(path: impl AsRef<Path>) -> Result<CompiledTake, String> {
                 feel: None,
                 strum_ms: (0.0, 0.0),
                 seed: 0,
+                autotune: None,
             },
         );
     }

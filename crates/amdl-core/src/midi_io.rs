@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::model::{
-    CompiledTake, NoteEvent, SectionPlacement, Song, SourceRef, TrackSpec, VibeDNA,
+    CompiledTake, NoteEvent, PitchExpression, SectionPlacement, Song, SourceRef, TrackSpec, VibeDNA,
 };
 use crate::theory::parse_key;
 
@@ -195,11 +195,71 @@ pub fn export_midi(take: &CompiledTake, output_path: impl AsRef<Path>, ppqn: u16
         mev.push((0, 2, vec![0xB0 | ch, 7, tspec.volume & 0x7F]));
         mev.push((0, 3, vec![0xB0 | ch, 10, tspec.pan & 0x7F]));
 
-        for ev in evs {
+        let has_pitch_expr = tspec.role != "drums" && evs.iter().any(|e| e.pitch_expr.is_active());
+        if has_pitch_expr {
+            // Standard GM RPN 0,0: Pitch Bend Sensitivity = +/- 2 semitones (200 cents)
+            mev.push((0, 4, vec![0xB0 | ch, 101, 0]));
+            mev.push((0, 5, vec![0xB0 | ch, 100, 0]));
+            mev.push((0, 6, vec![0xB0 | ch, 6, 2]));
+            mev.push((0, 7, vec![0xB0 | ch, 38, 0]));
+            // Center pitch wheel at start
+            mev.push((0, 8, vec![0xE0 | ch, 0x00, 0x40]));
+        }
+
+        let cents_to_pb = |cents: f32| -> u16 {
+            let norm = (cents / 200.0).clamp(-1.0, 1.0);
+            ((8192.0 + norm * 8191.0).round() as i32).clamp(0, 16383) as u16
+        };
+
+        let mut last_pb_tick: Option<u32> = None;
+        for (idx, ev) in evs.iter().enumerate() {
             let t_on = sec_to_tick(ev.start_sec);
             let t_off = sec_to_tick(ev.start_sec + ev.duration_sec).max(t_on + 1);
             let pitch = ev.pitch & 0x7F;
             let vel = ev.velocity.clamp(1, 127);
+
+            if has_pitch_expr && ev.pitch_expr.is_active() {
+                // Only emit continuous pitch bend curves when no other note on this channel
+                // starts at the same moment (preserves clean pitch bend on monophonic lines).
+                let is_chord_dup = idx > 0 && (ev.start_sec - evs[idx - 1].start_sec).abs() < 0.015;
+                if !is_chord_dup {
+                    let next_start = evs
+                        .get(idx + 1)
+                        .map(|n| n.start_sec)
+                        .unwrap_or(ev.start_sec + ev.duration_sec + 1.0);
+                    let curve_end = (ev.start_sec + ev.duration_sec).min(next_start - 0.005);
+                    let dur_f = (curve_end - ev.start_sec).max(0.0);
+                    let step_sec = 0.018_f64;
+                    let n_steps = ((dur_f / step_sec).ceil() as usize).clamp(1, 80);
+                    let mut prev_pb: Option<u16> = None;
+
+                    for s in 0..=n_steps {
+                        let rel = if s == n_steps {
+                            dur_f
+                        } else {
+                            (s as f64 * step_sec).min(dur_f)
+                        };
+                        let tick = sec_to_tick(ev.start_sec + rel);
+                        if last_pb_tick.is_some_and(|lt| tick < lt) {
+                            continue;
+                        }
+                        let cents = ev.pitch_expr.offset_cents_at(rel as f32, ev.duration_sec as f32);
+                        let pb = cents_to_pb(cents);
+                        if prev_pb.is_none_or(|p| (p as i32 - pb as i32).abs() >= 16) {
+                            let lsb = (pb & 0x7F) as u8;
+                            let msb = ((pb >> 7) & 0x7F) as u8;
+                            let prio = if s == 0 { 18 } else { 22 };
+                            mev.push((tick, prio, vec![0xE0 | ch, lsb, msb]));
+                            prev_pb = Some(pb);
+                            last_pb_tick = Some(tick);
+                        }
+                    }
+                    // Reset pitch bend to center right at note off
+                    mev.push((t_off, 12, vec![0xE0 | ch, 0x00, 0x40]));
+                    last_pb_tick = Some(t_off);
+                }
+            }
+
             mev.push((t_on, 20, vec![0x90 | ch, pitch, vel]));
             mev.push((t_off, 10, vec![0x80 | ch, pitch, 0]));
         }
@@ -407,6 +467,7 @@ pub fn import_midi(path: impl AsRef<Path>) -> Result<CompiledTake, String> {
                 feel: None,
                 strum_ms: (0.0, 0.0),
                 seed: 0,
+                autotune: None,
             },
         );
         for (i, (ch_i, pitch, vel, st, en)) in items.into_iter().enumerate() {
@@ -443,6 +504,7 @@ pub fn import_midi(path: impl AsRef<Path>) -> Result<CompiledTake, String> {
                     bar_in_section: bar,
                     token_index: i,
                 },
+                pitch_expr: PitchExpression::default(),
             });
         }
     }

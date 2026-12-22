@@ -6,7 +6,7 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use crate::model::CompiledTake;
+use crate::model::{CompiledTake, PitchExpression};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VoiceTimbre {
@@ -79,6 +79,7 @@ struct Voice {
     vel: f32,
     lp_state: f32,
     noise_prev: f32,
+    pitch_expr: PitchExpression,
 }
 
 impl Voice {
@@ -98,6 +99,7 @@ impl Voice {
             vel: 0.8,
             lp_state: 0.0,
             noise_prev: 0.0,
+            pitch_expr: PitchExpression::default(),
         }
     }
 }
@@ -260,6 +262,30 @@ impl RealtimeSynth {
         pan: u8,
         is_drum: bool,
     ) {
+        self.trigger_with_expression(
+            role,
+            program_name,
+            pitch,
+            velocity,
+            duration_sec,
+            pan,
+            is_drum,
+            PitchExpression::default(),
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn trigger_with_expression(
+        &mut self,
+        role: &str,
+        program_name: &str,
+        pitch: u8,
+        velocity: u8,
+        duration_sec: f32,
+        pan: u8,
+        is_drum: bool,
+        pitch_expr: PitchExpression,
+    ) {
         let timbre = VoiceTimbre::from_role_program(role, program_name, pitch, is_drum);
         let freq = 440.0 * 2.0f32.powf((pitch as f32 - 69.0) / 12.0);
         let release_sec = match timbre {
@@ -307,6 +333,11 @@ impl RealtimeSynth {
         v.vel = (velocity as f32 / 127.0).clamp(0.05, 1.0);
         v.lp_state = 0.0;
         v.noise_prev = 0.0;
+        v.pitch_expr = if is_drum {
+            PitchExpression::default()
+        } else {
+            pitch_expr
+        };
     }
 
     #[inline]
@@ -327,6 +358,14 @@ impl RealtimeSynth {
                 v.active = false;
                 continue;
             }
+
+            let expr_active = v.pitch_expr.is_active();
+            let eff_freq = if expr_active {
+                let cents = v.pitch_expr.offset_cents_at(t, v.hold_sec);
+                v.freq * 2.0f32.powf(cents / 1200.0)
+            } else {
+                v.freq
+            };
 
             let sample = match v.timbre {
                 VoiceTimbre::DrumKick => {
@@ -367,7 +406,7 @@ impl RealtimeSynth {
                     (body + skin) * 0.84
                 }
                 VoiceTimbre::Bass => {
-                    v.phase = (v.phase + v.freq * dt) % 1.0;
+                    v.phase = (v.phase + eff_freq * dt) % 1.0;
                     let p = v.phase * TAU;
                     let raw = 0.68 * p.sin()
                         + 0.24 * (2.0 * p).sin() * (0.4 + 0.6 * (-t * 6.0).exp())
@@ -376,9 +415,9 @@ impl RealtimeSynth {
                     v.lp_state * adsr_env(t, v.hold_sec, v.release_sec, 0.006, 0.14, 0.72) * 0.68
                 }
                 VoiceTimbre::Pad => {
-                    v.phase = (v.phase + v.freq * dt) % 1.0;
-                    v.phase2 = (v.phase2 + (v.freq * 1.0045) * dt) % 1.0;
-                    v.phase3 = (v.phase3 + (v.freq * 0.9955) * dt) % 1.0;
+                    v.phase = (v.phase + eff_freq * dt) % 1.0;
+                    v.phase2 = (v.phase2 + (eff_freq * 1.0045) * dt) % 1.0;
+                    v.phase3 = (v.phase3 + (eff_freq * 0.9955) * dt) % 1.0;
                     let raw = 0.42 * (v.phase * TAU).sin()
                         + 0.28 * (v.phase2 * TAU).sin()
                         + 0.24 * (v.phase3 * TAU).sin()
@@ -387,7 +426,7 @@ impl RealtimeSynth {
                     v.lp_state * adsr_env(t, v.hold_sec, v.release_sec, 0.14, 0.28, 0.78) * 0.28
                 }
                 VoiceTimbre::Rhodes => {
-                    v.phase = (v.phase + v.freq * dt) % 1.0;
+                    v.phase = (v.phase + eff_freq * dt) % 1.0;
                     let p = v.phase * TAU;
                     let tine = (7.0 * p).sin() * (-t * 18.0).exp() * 0.14;
                     let fm = (p + 0.55 * (-t * 6.5).exp() * (2.0 * p).sin()).sin();
@@ -395,8 +434,8 @@ impl RealtimeSynth {
                     raw * adsr_env(t, v.hold_sec, v.release_sec, 0.005, 0.26, 0.48) * 0.34
                 }
                 VoiceTimbre::GuitarClean => {
-                    v.phase = (v.phase + v.freq * dt) % 1.0;
-                    v.phase2 = (v.phase2 + (v.freq * 1.0025) * dt) % 1.0;
+                    v.phase = (v.phase + eff_freq * dt) % 1.0;
+                    v.phase2 = (v.phase2 + (eff_freq * 1.0025) * dt) % 1.0;
                     let saw = 2.0 * v.phase - 1.0;
                     let bright = (-t * 7.5).exp();
                     let raw = 0.58 * (v.phase * TAU).sin()
@@ -406,8 +445,8 @@ impl RealtimeSynth {
                     v.lp_state * adsr_env(t, v.hold_sec, v.release_sec, 0.004, 0.18, 0.38) * 0.36
                 }
                 VoiceTimbre::GuitarDist => {
-                    v.phase = (v.phase + v.freq * dt) % 1.0;
-                    v.phase2 = (v.phase2 + (v.freq * 1.003) * dt) % 1.0;
+                    v.phase = (v.phase + eff_freq * dt) % 1.0;
+                    v.phase2 = (v.phase2 + (eff_freq * 1.003) * dt) % 1.0;
                     let s1 = 2.0 * v.phase - 1.0;
                     let s2 = 2.0 * v.phase2 - 1.0;
                     let driven = ((s1 + 0.75 * s2) * 2.4).tanh();
@@ -416,7 +455,7 @@ impl RealtimeSynth {
                     v.lp_state * adsr_env(t, v.hold_sec, v.release_sec, 0.006, 0.14, 0.65) * 0.25
                 }
                 VoiceTimbre::Arp => {
-                    v.phase = (v.phase + v.freq * dt) % 1.0;
+                    v.phase = (v.phase + eff_freq * dt) % 1.0;
                     let saw = 2.0 * v.phase - 1.0;
                     let env_f = (-t * 8.0).exp();
                     let raw = 0.50 * (v.phase * TAU).sin() + 0.50 * saw * env_f;
@@ -424,17 +463,25 @@ impl RealtimeSynth {
                     v.lp_state * adsr_env(t, v.hold_sec, v.release_sec, 0.003, 0.10, 0.28) * 0.36
                 }
                 VoiceTimbre::LeadSynth => {
-                    let vib = 1.0 + 0.0025 * (t * 5.0 * TAU).sin() * (t * 2.0).min(1.0);
-                    v.phase = (v.phase + v.freq * vib * dt) % 1.0;
-                    v.phase2 = (v.phase2 + (v.freq * 1.004 * vib) * dt) % 1.0;
+                    let vib = if expr_active {
+                        1.0
+                    } else {
+                        1.0 + 0.0025 * (t * 5.0 * TAU).sin() * (t * 2.0).min(1.0)
+                    };
+                    v.phase = (v.phase + eff_freq * vib * dt) % 1.0;
+                    v.phase2 = (v.phase2 + (eff_freq * 1.004 * vib) * dt) % 1.0;
                     let raw = 0.55 * (2.0 * v.phase - 1.0) + 0.45 * (2.0 * v.phase2 - 1.0);
                     let cutoff = 0.18 + 0.30 * (-t * 4.5).exp();
                     v.lp_state += cutoff * (raw - v.lp_state);
                     v.lp_state * adsr_env(t, v.hold_sec, v.release_sec, 0.012, 0.18, 0.62) * 0.34
                 }
                 VoiceTimbre::Vocal => {
-                    let vib = 1.0 + 0.004 * (t * 5.4 * TAU).sin() * (t * 2.4).min(1.0);
-                    v.phase = (v.phase + v.freq * vib * dt) % 1.0;
+                    let vib = if expr_active {
+                        1.0
+                    } else {
+                        1.0 + 0.004 * (t * 5.4 * TAU).sin() * (t * 2.4).min(1.0)
+                    };
+                    v.phase = (v.phase + eff_freq * vib * dt) % 1.0;
                     let p = v.phase * TAU;
                     // Smooth vocal-like warm harmonic blend
                     let raw = 0.58 * p.sin() + 0.26 * (2.0 * p).sin() + 0.12 * (3.0 * p).sin() + 0.04 * (4.0 * p).sin();
@@ -492,7 +539,7 @@ pub fn render_preview_wav(take: &CompiledTake, output_path: impl AsRef<Path>, sr
                 .get(&ev.track)
                 .map(|t| (t.pan, t.program_name.as_str()))
                 .unwrap_or((64, ""));
-            synth.trigger_with_program(
+            synth.trigger_with_expression(
                 &ev.role,
                 prog,
                 ev.pitch,
@@ -500,6 +547,7 @@ pub fn render_preview_wav(take: &CompiledTake, output_path: impl AsRef<Path>, sr
                 ev.duration_sec as f32,
                 pan,
                 ev.is_drum,
+                ev.pitch_expr,
             );
             ev_idx += 1;
         }

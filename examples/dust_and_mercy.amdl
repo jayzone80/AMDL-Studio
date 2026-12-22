@@ -1,0 +1,214 @@
+title: "Dust and Mercy"
+style: "late 1970s outlaw country ballad, intimate warm nylon-string acoustic guitar fingerpicking, weeping melancholic pedal steel swells, sparse upright acoustic bass, soft brushed snare drums, weathered warm high tenor-baritone male vocal with tender intimate phrasing, analog 1980 tape warmth, dusty acoustic room"
+tempo: 72
+key: C major
+time: 4/4
+
+vibe:
+  feel: laid_back
+  swing: 0.55
+  rubato: 0.11
+  humanize:
+    timing_ms: 9.5
+    velocity: 0.14
+    drift_bars: 2.5
+  harmonic_color: as_written
+  voicing: open
+  syncopation: 0.22
+  density: 0.45
+  groove_offsets_ms:
+    drums_kick: 0
+    drums_snare: 9
+    drums_closed_hat: 4
+    bass: 2
+    vocal: 14
+    chords: 1
+    counter: 6
+
+chords:
+  intro: "| C | F | C | G |"
+  verse: "| C | C/E | F | C | Am | G | F | G |"
+  chorus: "| F | C | G | Am | F | C | G | C |"
+  bridge: "| Dm7 | G | Em | Am |"
+  outro: "| F | C/E | Dm7 G | C |"
+
+motifs:
+  # Warm fingerpicked nylon-string acoustic guitar pattern
+  nylon_pick:
+    notes: "| @1:e @5:e @3+:e @5:e @1+:e @5:e @3+:e @5:e |"
+
+  nylon_outro:
+    notes: "| @1:e @5:e @3+:e @5:e @1+:e @5:e @3+:e @5:e | @1:e @5:e @3+:e @5:e @1+:e @5:e @3+:e @5:e | @1:q @5:q @3+:q @5:q | 1:w~ |"
+
+  # Weeping pedal-steel / slide counter-melody (sits in the gaps between vocal phrases)
+  steel_intro:
+    notes: "| .:h 3:q 5:q | 6:h~ 5:q 4:q | 3:h~ 2:q 1:q | 7-:h 5-:h~ |"
+
+  steel_chorus:
+    notes: "| .:h 6:h~ | 5:h~ .:h | .:h 5:q 4:q | 3:h~ .:h | .:h 6:h~ | 5:q 3:q 2:h~ | .:h 2:q 7-:q | 1:w~ |"
+
+  # Intimate weathered baritone vocal — exact 1:1 syllable-to-note alignment
+  vocal_verse:
+    notes: "| .:q 5-:e 6-:e 1:q. 2:e | 3:q 2:e 1:e 2:h~ | .:q 4:e 4:e 5:q. 4:e | 2:q 1:e 6-:e 1:h~ | .:q 3:e 5:e 6:q. 5:e | 4:q 3:e 2:e 2:h~ | .:q 1:e 2:e 4:q. 2:e | 2:q 7-:e 6-:e 5-:h~ |"
+
+  vocal_chorus:
+    notes: "| .:q 4:e 5:e 6:h~ | 6:q 5:e 3:e 5:h~ | .:q 5:e 6:e 5:q. 4:e | 3:q 2:e 1:e 3:h~ | .:q 4:e 5:e 6:q. 5:e | 3:q 2:e 1:e 2:h~ | .:q 2:e 3:e 2:q. 7-:e | 6-:q 5-:q 1:h~ |"
+
+  vocal_bridge:
+    notes: "| .:q 6:e 5:e 6:q. 5:e | 7:q 6:e 5:e 5:h~ | .:q 5:e 3:e 3:q. 2:e | 1:q 2:q 3:h~ |"
+
+  vocal_outro:
+    notes: "| .:q 4:e 5:e 6:h~ | 5:q 3:e 2:e 1:h~ | .:q 2:e 3:e 2:q 7-:q | 1:w~ |"
+
+  # Soft brushed country ballad percussion (sparse kick & gentle backbeat brushes)
+  brushes_soft:
+    groove: "| k . . . g . . . k?0.6 . . . g . . . | k . . . g . . . . . k?0.5 . g . . . |"
+
+  brushes_chorus:
+    groove: "| k . h . m . h . k . h . m . h g?0.4 | k . h . m . h g?0.35 k . h . m . o?0.3 . |"
+
+tracks:
+  vocal:
+    role: vocal
+    program: lead_voice
+    octave: 4
+    volume: 106
+    pan: 64
+    feel: laid_back
+    seed: 1981
+    autotune: 0.25
+  steel:
+    role: counter
+    program: clean_guitar
+    octave: 4
+    volume: 76
+    pan: 88
+    feel: dreamy
+    seed: 1982
+    autotune: 0.35
+  nylon_gtr:
+    role: chords
+    program: nylon_guitar
+    octave: 2
+    voicing: open
+    strum_ms: 14..26
+    volume: 86
+    pan: 40
+    seed: 1983
+  bass:
+    role: bass
+    program: acoustic_bass
+    octave: 2
+    volume: 92
+    pan: 62
+    seed: 1984
+  drums:
+    role: drums
+    volume: 74
+    seed: 1985
+
+sections:
+  intro:
+    bars: 4
+    chords: intro
+    energy: 0.28 -> 0.40
+    tracks:
+      nylon_gtr:
+        motif: nylon_pick
+        velocity_scale: 0.82
+      steel:
+        motif: steel_intro
+        velocity_scale: 0.78
+      bass:
+        style: root_fifth
+        velocity_scale: 0.75
+
+  verse1:
+    bars: 8
+    chords: verse
+    energy: 0.40 -> 0.56
+    lyrics:
+      - "If you find me out on the road"
+      - "With dust on my boots and my coat"
+      - "Do not try to call back my name"
+      - "I was built for wind and the rain"
+    tracks:
+      vocal:
+        motif: vocal_verse
+        velocity_scale: 0.96
+      nylon_gtr:
+        motif: nylon_pick
+        velocity_scale: 0.86
+      bass:
+        style: root_fifth
+        velocity_scale: 0.84
+      drums:
+        motif: brushes_soft
+        velocity_scale: 0.72
+
+  chorus:
+    bars: 8
+    chords: chorus
+    energy: 0.62 -> 0.78
+    lyrics:
+      - "So fly slow where the pines grow"
+      - "Just a mile from the pale red ground"
+      - "Leave a light on for a lost soul"
+      - "That was never meant to stay"
+    tracks:
+      vocal:
+        motif: vocal_chorus
+        velocity_scale: 1.04
+      steel:
+        motif: steel_chorus
+        velocity_scale: 0.82
+      nylon_gtr:
+        motif: nylon_pick
+        velocity_scale: 0.92
+      bass:
+        style: root_fifth
+        velocity_scale: 0.92
+      drums:
+        motif: brushes_chorus
+        velocity_scale: 0.84
+
+  bridge:
+    bars: 4
+    chords: bridge
+    energy: 0.58 -> 0.68
+    lyrics:
+      - "Some hearts burn too bright for the dark"
+      - "And fade like a dying spark"
+    tracks:
+      vocal:
+        motif: vocal_bridge
+        velocity_scale: 0.98
+      nylon_gtr:
+        motif: nylon_pick
+        velocity_scale: 0.88
+      bass:
+        style: root_fifth
+        velocity_scale: 0.86
+      drums:
+        motif: brushes_soft
+        velocity_scale: 0.78
+
+  outro:
+    bars: 4
+    chords: outro
+    energy: 0.45 -> 0.22
+    lyrics:
+      - "So fly slow through the red dust"
+      - "Til the morning comes"
+    tracks:
+      vocal:
+        motif: vocal_outro
+        velocity_scale: 0.90
+      nylon_gtr:
+        motif: nylon_outro
+        velocity_scale: 0.82
+      bass:
+        style: root_fifth
+        velocity_scale: 0.74
+
+arrangement: [intro, verse1, chorus, bridge, outro]

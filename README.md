@@ -10,7 +10,7 @@ Stop pulling the slot-machine lever 100 times on black-box AI music prompts. **A
 
 ## Showcase Demos
 
-All four tracks below were co-composed iteratively in `.amdl`, auditioned and refined live in **AMDL Studio**, and rendered via the exported drag-and-drop **ComfyUI YuE2** workflows (`mode = full`).
+All five tracks below were co-composed iteratively in `.amdl`, auditioned and refined live in **AMDL Studio**, and rendered via the exported drag-and-drop **ComfyUI YuE2** workflows (`mode = full`).
 
 ### 1. Static and Stone — Dark 90s Alt-Rock
 `96 BPM` · `E minor` · `40 bars` · `0.52` swing · Quiet-to-explosive arc & heavy laid-back rock pocket · Source: [`static_and_stone.amdl`](examples/static_and_stone.amdl)
@@ -32,6 +32,11 @@ https://github.com/user-attachments/assets/beb6f8e6-43b5-4389-a633-4538e2c3ff2b
 
 https://github.com/user-attachments/assets/ecda4586-6f95-4224-be6f-a0384f8323c6
 
+### 5. Dust and Mercy — Late-70s Outlaw Country Ballad *(Anti-Autotune Showcase)*
+`72 BPM` · `C major` · `28 bars` · `0.55` swing · Opt-in `autotune: 0.25` vocal & `0.35` pedal-steel natural pitch scoop, drift, delayed vibrato & `+14ms` laid-back vocal pocket · Source: [`dust_and_mercy.amdl`](examples/dust_and_mercy.amdl)
+
+https://github.com/user-attachments/assets/eb7bd641-08fb-4977-8837-731d14b766c4
+
 ---
 
 ## Why Use AMDL Studio?
@@ -46,6 +51,7 @@ Text-to-music prompting is an all-or-nothing gamble: wait minutes for a render, 
 | Co-compose live with any coding agent | Copy/paste prompts | Hard to keep tracks aligned | **Filesystem is the protocol (zero MCP)** |
 | Audition arrangements before AI renders | Blind | External DAW setup | **Built-in live Rust DAW (synth / `.sf2` / MIDI Out)** |
 | Keep the drums you love, re-roll the solo | Impossible | Manual DAW surgery | **Independent per-track `seed:` (1-click Roll)** |
+| Avoid robotic pitch-corrected vocals & leads | Hard to control | Painful manual CC/bend | **Opt-in per-track `autotune: 0..1` (scoop, drift, vibrato, breath)** |
 | Switch tempo, key, swing, or genre mid-song | Unpredictable | Manual tick/header math | **Native per-section overrides** |
 | Transfer "the vibe" of Song X into Song Y | Vague prompt words | Manual transcription | **Quantitative Vibe-DNA `diff` & `infuse`** |
 | Let multimodal LLMs *see* clashes & arcs | Blind | Blind | **Dark-mode Musical Diagnostic Sheets (`.png`)** |
@@ -88,6 +94,7 @@ cargo build --release
 - `File` menu — `Open (Ctrl+O)` · `Load SoundFont (.sf2)` · `Save As (Ctrl+Shift+S)` · `Export → MIDI / ABC Notation / ComfyUI YuE2 Workflow / Diagnostic PNG`
 - `Space` — Play / Pause · `Esc` — Stop & rewind · `L` — Toggle loop
 - **Per-track `Seed` + `Roll`** & `Roll All (R)` — Edit or re-roll any track's own `seed:` in `.amdl` independently (`Undo` restores history)
+- **Opt-in `Tune` (`autotune: 0.0..1.0`)** — Shown on tracks with `autotune:` enabled (vocals, winds, strings, slide); lowers from `1.00` (locked 12-TET) toward `0.00` for deterministic pitch scoop, natural intonation drift, delayed vibrato, and breath phrasing (audible live, exported as 14-bit MIDI Pitch Bend & YuE2 phrasing)
 - **Live `BPM` & `Sw` (Swing)** — Drag in the top bar to audition tempo/swing live without moving the playhead (saves to `.amdl` on release)
 - **Click section strip** — Loop section (`Shift+Click` to extend) · **`Shift + Drag` Piano Roll** — Select & loop any custom bar range
 - **`Copy Ref` (`Ctrl+C`)** — Copy selected bar/time range to clipboard for your coding agent

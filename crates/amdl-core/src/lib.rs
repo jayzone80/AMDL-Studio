@@ -16,11 +16,12 @@ pub use analyzer::{compare_vibes, extract_vibe_profile, load_any_take, VibeDiff,
 pub use diagnostics::{render_audio_diagnostic, render_song_diagnostic, render_vibe_diff_diagnostic};
 pub use midi_io::{export_midi, import_midi};
 pub use model::{
-    CompiledTake, GlobalChordEvent, HumanizeConfig, NoteEvent, SectionPlacement, Song, SourceRef,
-    TrackSpec, ValidationIssue, VibeDNA,
+    CompiledTake, GlobalChordEvent, HumanizeConfig, NoteEvent, PitchExpression, SectionPlacement,
+    Song, SourceRef, TrackSpec, ValidationIssue, VibeDNA,
 };
 pub use parser::{
-    load_song_file, load_song_str, patch_yaml_tempo_and_swing, patch_yaml_track_seeds,
+    load_song_file, load_song_str, patch_yaml_tempo_and_swing, patch_yaml_track_autotune,
+    patch_yaml_track_seeds,
 };
 pub use performance::{compile_song, SeedRouter};
 pub use synth::render_preview_wav;

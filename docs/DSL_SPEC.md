@@ -62,6 +62,8 @@ tracks:
     octave: 5
     volume: 92
     pan: 58
+    seed: 1981         # optional per-track seed
+    autotune: 0.35     # optional opt-in 0.0..1.0 for vocals, winds, strings & slide (omit to disable; 1.0 = locked 12-TET, lower adds pitch scoop, natural drift, delayed vibrato & breath)
   piano:
     role: chords
     program: acoustic_piano

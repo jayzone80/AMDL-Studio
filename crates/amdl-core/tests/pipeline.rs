@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use amdl_core::{
     compare_vibes, compile_song, export_comfyui_yue2_workflow, export_midi, export_standard_abc,
     export_yue2_abc, extract_vibe_profile, import_abc, import_midi, load_song_file, load_song_str,
-    patch_yaml_tempo_and_swing, patch_yaml_track_seeds, render_audio_diagnostic,
-    render_preview_wav, render_song_diagnostic, render_vibe_diff_diagnostic,
+    patch_yaml_tempo_and_swing, patch_yaml_track_autotune, patch_yaml_track_seeds,
+    render_audio_diagnostic, render_preview_wav, render_song_diagnostic,
+    render_vibe_diff_diagnostic,
 };
 use amdl_core::theory::{parse_abs_note, parse_chord, parse_key};
 
@@ -160,6 +161,105 @@ tracks:
     let (parsed, _) = load_song_str(&patched_tr, None).unwrap();
     assert_eq!(parsed.tracks["lead"].seed, 2222);
     assert_eq!(parsed.tracks["drums"].seed, 3333);
+
+    // Per-track autotune patching (block + inline)
+    let mut tat = BTreeMap::new();
+    tat.insert("lead".to_string(), 0.25);
+    let patched_at = patch_yaml_track_autotune(&patched_tr, &tat);
+    assert!(patched_at.contains("# Song comment"));
+    assert!(patched_at.contains("    autotune: 0.25"));
+    let (parsed_at, _) = load_song_str(&patched_at, None).unwrap();
+    assert!((parsed_at.tracks["lead"].autotune.unwrap() - 0.25).abs() < 1e-6);
+    assert_eq!(parsed_at.tracks["drums"].autotune, None);
+}
+
+#[test]
+fn autotune_pitch_expression_midi_and_yue2() {
+    let dir = temp_dir("autotune");
+    let base_yaml = |at: f64| {
+        format!(
+            r#"
+title: "Pitch Expression Test"
+style: "acoustic ballad, warm nylon guitar, male baritone vocal"
+key: "G major"
+tempo: 72
+time: "4/4"
+tracks:
+  vocal:
+    role: vocal
+    program: lead_voice
+    octave: 3
+    seed: 1981
+    autotune: {at:.2}
+  guitar:
+    role: chords
+    program: acoustic_guitar_nylon
+    octave: 3
+    seed: 1982
+motifs:
+  v_line:
+    notes: "| .:q 1:q 3:h~ | 5:h~ 6:q 5:q | 3:h. 2:q | 1:w~ |"
+sections:
+  verse:
+    bars: 4
+    chords: "| G | C | D | G |"
+    lyrics:
+      - "Soft dust blows down the long highway"
+      - "Shadows fall slow across the clay"
+    tracks:
+      vocal: {{ motif: v_line }}
+      guitar: {{ comp: "| x . . . x . . . |" }}
+arrangement: [verse]
+"#
+        )
+    };
+
+    let (song_clean, _) = load_song_str(&base_yaml(1.0), None).unwrap();
+    let take_clean = compile_song(&song_clean, None, None, vec![]);
+    assert!(
+        take_clean.events.iter().all(|e| !e.pitch_expr.is_active()),
+        "autotune=1.0 must produce zero pitch expression"
+    );
+
+    let (song_raw, _) = load_song_str(&base_yaml(0.20), None).unwrap();
+    let take_raw = compile_song(&song_raw, None, None, vec![]);
+    let raw_vocals: Vec<_> = take_raw.events.iter().filter(|e| e.track == "vocal").collect();
+    assert!(
+        raw_vocals.iter().any(|e| e.pitch_expr.scoop_cents < -25.0),
+        "autotune=0.20 should produce vocal pitch scoops"
+    );
+    assert!(
+        raw_vocals.iter().any(|e| e.pitch_expr.vibrato_cents > 4.0),
+        "autotune=0.20 should produce delayed vibrato on sustained notes"
+    );
+    assert!(
+        raw_vocals.iter().any(|e| e.pitch_expr.drift_cents.abs() > 0.8),
+        "autotune=0.20 should produce organic pitch drift"
+    );
+
+    // Export MIDI and confirm Pitch Bend events (0xE0) are present in raw vs absent in clean
+    let mid_clean = dir.join("clean.mid");
+    let mid_raw = dir.join("raw.mid");
+    export_midi(&take_clean, &mid_clean, 960).unwrap();
+    export_midi(&take_raw, &mid_raw, 960).unwrap();
+    let bytes_clean = fs::read(&mid_clean).unwrap();
+    let bytes_raw = fs::read(&mid_raw).unwrap();
+    assert!(
+        bytes_raw.len() > bytes_clean.len() + 30,
+        "raw MIDI should contain pitch bend automation bytes"
+    );
+    assert!(bytes_raw.contains(&0xE0), "raw MIDI should contain channel 0 Pitch Bend (0xE0)");
+
+    // ComfyUI workflow should inject neutral anti-autotune cue when autotune is low, and omit when 1.0
+    let wf_clean = dir.join("clean_wf.json");
+    let wf_raw = dir.join("raw_wf.json");
+    export_comfyui_yue2_workflow(&take_clean, &wf_clean, 0.85, 0.93, 1.0, "full").unwrap();
+    export_comfyui_yue2_workflow(&take_raw, &wf_raw, 0.85, 0.93, 1.0, "full").unwrap();
+    let txt_clean = fs::read_to_string(&wf_clean).unwrap();
+    let txt_raw = fs::read_to_string(&wf_raw).unwrap();
+    assert!(!txt_clean.contains("no autotune"));
+    assert!(txt_raw.contains("no autotune, natural pitch inflection"));
+    assert!(!txt_raw.contains("live room"), "style cue must stay neutral and not force live vs studio");
 }
 
 #[test]
@@ -230,6 +330,7 @@ fn full_pipeline_all_examples_midi_abc_comfy_diag_wav_and_diff() {
         "glass_heartbeat.amdl",
         "eclipse_pulse.amdl",
         "velvet_singularity.amdl",
+        "dust_and_mercy.amdl",
     ];
 
     let mut takes = Vec::new();

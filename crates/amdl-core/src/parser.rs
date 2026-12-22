@@ -555,6 +555,11 @@ pub fn load_song_str(yaml_text: &str, source_path: Option<String>) -> Result<(So
                 .and_then(|m| m.get("seed"))
                 .and_then(|x| x.as_i64())
                 .unwrap_or(default_seed);
+            let autotune = td
+                .and_then(|m| m.get("autotune"))
+                .and_then(|x| x.as_f64())
+                .filter(|v| *v >= 0.0)
+                .map(|v| v.clamp(0.0, 1.0));
             track_order.push(tname.to_string());
             tracks.insert(
                 tname.to_string(),
@@ -571,6 +576,7 @@ pub fn load_song_str(yaml_text: &str, source_path: Option<String>) -> Result<(So
                     feel,
                     strum_ms,
                     seed: track_seed,
+                    autotune,
                 },
             );
         }
@@ -1015,6 +1021,103 @@ pub fn patch_yaml_track_seeds(yaml_text: &str, track_seeds: &BTreeMap<String, i6
                             .map(|p| p + 1)
                             .unwrap_or(child_lines.len());
                         child_lines.insert(insert_pos, format!("{child_indent}seed: {new_seed}"));
+                    }
+                    out.extend(child_lines);
+                    continue;
+                }
+            }
+        }
+
+        out.push(line.to_string());
+        i += 1;
+    }
+
+    out.join("\n") + "\n"
+}
+
+/// Surgically update per-track `autotune:` entries inside `tracks:` (supporting both block
+/// and inline `{ ... }` track mappings), preserving all comments and formatting.
+pub fn patch_yaml_track_autotune(yaml_text: &str, track_autotune: &BTreeMap<String, f64>) -> String {
+    let lines: Vec<&str> = yaml_text.lines().collect();
+    let mut out: Vec<String> = Vec::with_capacity(lines.len() + track_autotune.len() + 2);
+    let mut i = 0usize;
+    let mut in_tracks = false;
+
+    while i < lines.len() {
+        let line = lines[i];
+        let trimmed = line.trim_start();
+        let indent = line.len() - trimmed.len();
+        let is_blank_or_comment = trimmed.is_empty() || trimmed.starts_with('#');
+
+        if !is_blank_or_comment && indent == 0 {
+            in_tracks = trimmed.starts_with("tracks:");
+            out.push(line.to_string());
+            i += 1;
+            continue;
+        }
+
+        if in_tracks && !is_blank_or_comment && indent == 2 {
+            if let Some((raw_key, rest)) = trimmed.split_once(':') {
+                let tname = raw_key.trim();
+                if let Some(&new_at) = track_autotune.get(tname) {
+                    let at_str = format!("{:.2}", new_at.clamp(0.0, 1.0));
+                    let rest_trim = rest.trim();
+                    if rest_trim.starts_with('{') && rest_trim.ends_with('}') {
+                        let inner = &rest_trim[1..rest_trim.len() - 1];
+                        let mut parts: Vec<String> = inner
+                            .split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                        let mut found = false;
+                        for part in &mut parts {
+                            if let Some((pk, _)) = part.split_once(':') {
+                                if pk.trim() == "autotune" {
+                                    *part = format!("autotune: {at_str}");
+                                    found = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if !found {
+                            parts.push(format!("autotune: {at_str}"));
+                        }
+                        out.push(format!("  {tname}: {{ {} }}", parts.join(", ")));
+                        i += 1;
+                        continue;
+                    }
+
+                    out.push(line.to_string());
+                    i += 1;
+                    let mut child_lines: Vec<String> = Vec::new();
+                    let mut replaced = false;
+                    let mut child_indent = "    ".to_string();
+                    while i < lines.len() {
+                        let nl = lines[i];
+                        let nt = nl.trim_start();
+                        let nind = nl.len() - nt.len();
+                        if !nt.is_empty() && !nt.starts_with('#') && nind <= 2 {
+                            break;
+                        }
+                        if !nt.is_empty() && !nt.starts_with('#') && nind > 2 {
+                            child_indent = " ".repeat(nind);
+                            if nt.starts_with("autotune:") {
+                                child_lines.push(format!("{child_indent}autotune: {at_str}"));
+                                replaced = true;
+                                i += 1;
+                                continue;
+                            }
+                        }
+                        child_lines.push(nl.to_string());
+                        i += 1;
+                    }
+                    if !replaced {
+                        let insert_pos = child_lines
+                            .iter()
+                            .rposition(|l| !l.trim().is_empty())
+                            .map(|p| p + 1)
+                            .unwrap_or(child_lines.len());
+                        child_lines.insert(insert_pos, format!("{child_indent}autotune: {at_str}"));
                     }
                     out.extend(child_lines);
                     continue;
